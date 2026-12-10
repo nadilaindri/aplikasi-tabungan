@@ -38,8 +38,28 @@ cd /Users/nadila/Downloads/aplikasi-tabungan && git push -u origin main
 
 ## Langkah 2 — Buat service di platform hosting
 
-Pilih salah satu: **Render**, **Railway**, atau **Fly.io**. Ketiganya sama-sama bisa.
-Langkahnya mirip karena kita pakai `Dockerfile`, bukan konfigurasi khusus platform.
+### Platform mana yang cocok?
+
+Aplikasi ini menyimpan data di SQLite — satu file. Jadi syaratnya cuma dua, dan dua ini
+yang menggugurkan banyak paket gratis:
+
+1. **Disk permanen** (volume) yang bisa dipasang di `/data`
+2. **Satu instance saja**, tanpa auto-scaling
+
+| Platform | Cocoknya | Catatan |
+|---|---|---|
+| **Railway** | Pilihan pertama | Semua lewat web UI: hubungkan GitHub, tambah Volume, isi variabel. Paket termurah sekitar $5/bulan dan sudah termasuk volume. |
+| **Fly.io** | Kalau mau paling murah | Mesin terkecil + volume 1 GB biasanya di bawah $4/bulan, dan bisa auto-stop saat tidak dipakai. Tapi semuanya lewat terminal (`flyctl`), bukan klik-klik. |
+| **Render** | Kalau suka UI yang paling menuntun | Disk permanen hanya ada di paket berbayar (sekitar $7/bulan). Paket gratisnya **tidak bisa dipakai** untuk aplikasi ini: tanpa disk, data hilang tiap restart. |
+
+Yang **tidak** cocok: Vercel, Netlify, Cloudflare Pages, dan sejenisnya. Semuanya
+serverless — tidak ada disk yang bertahan, dan proses Python-nya tidak hidup terus.
+
+> Harga dan isi paket sering berubah. Angka di atas untuk gambaran saja — cek halaman
+> harga platformnya sebelum memasukkan kartu.
+
+Langkah di bawah ini berlaku untuk ketiganya, karena kita pakai `Dockerfile` dan bukan
+konfigurasi khusus platform.
 
 1. Daftar akun, lalu hubungkan ke akun GitHub-mu.
 2. Buat **Web Service** baru dari repository `aplikasi-tabungan`.
