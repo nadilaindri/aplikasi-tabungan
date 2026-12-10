@@ -233,7 +233,8 @@ aplikasi-tabungan/
 ├── main.py              # entry point versi jendela (GUI)
 ├── cli.py               # entry point versi terminal
 ├── reset_password.py    # atur ulang password dari server, tanpa email
-├── test_tabungan.py     # 86 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
+├── test_tabungan.py     # 88 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root

@@ -130,6 +130,28 @@ git clone https://github.com/NAMAMU/aplikasi-tabungan.git
 Setelah aplikasinya online, laptop baru tidak perlu apa-apa lagi — cukup buka URL-nya
 di browser.
 
+## Kalau ada masalah
+
+**"Tidak bisa membuka database di /data/tabungan.db"**
+Disk permanennya tidak bisa ditulis oleh aplikasi. Di dalam `Dockerfile`, aplikasi
+berjalan sebagai pengguna `tabungan` (uid 1000), bukan root — sementara volume yang baru
+dipasang kadang dimiliki root. Perbaikannya salah satu dari ini:
+
+- Pakai opsi platform untuk menyetel pemilik volume ke uid 1000, atau
+- Hapus baris `USER tabungan` di `Dockerfile` supaya aplikasi berjalan sebagai root
+  (lebih praktis, sedikit kurang aman), lalu deploy ulang
+
+**Akun hilang setiap kali deploy**
+Disk permanennya belum terpasang, atau `TABUNGAN_DB` tidak menunjuk ke dalamnya.
+Pastikan mount path `/data` dan `TABUNGAN_DB=/data/tabungan.db`.
+
+**Bisa login tapi langsung logout lagi, atau muncul "Token keamanan tidak cocok"**
+`TABUNGAN_BEHIND_PROXY` belum diisi `1`, sehingga aplikasi mengira koneksinya `http`
+dan tidak memasang cookie dengan benar.
+
+**Tautan "lupa password" menunjuk ke 127.0.0.1**
+`TABUNGAN_BASE_URL` belum diisi dengan URL publikmu (Langkah 6).
+
 ## Setelah online, periksa ini
 
 - [ ] Buka URL-nya dari HP dan dari laptop lain — tampilannya sudah responsif

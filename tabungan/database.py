@@ -79,6 +79,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email
 """
 
 
+class DatabaseTidakBisaDibuka(Exception):
+    """File database tidak bisa dibuka atau ditulis."""
+
+    def __init__(self, path, penyebab):
+        self.path = path
+        self.penyebab = penyebab
+        super(DatabaseTidakBisaDibuka, self).__init__(
+            "Tidak bisa membuka database di '{path}' ({penyebab}).\n"
+            "Periksa: folder tujuannya ada, dan pengguna yang menjalankan "
+            "aplikasi punya izin menulis di situ.\n"
+            "Saat deploy, lokasi ini diatur lewat variabel lingkungan "
+            "TABUNGAN_DB.".format(path=path, penyebab=penyebab)
+        )
+
+
 def _migrasi(conn):
     """Tambahkan kolom baru pada database lama yang dibuat versi sebelumnya."""
     kolom = {baris["name"] for baris in conn.execute("PRAGMA table_info(users)")}
@@ -96,9 +111,17 @@ def connect(db_path=None):
     if path != ":memory:":
         folder = os.path.dirname(path)
         if folder:
-            os.makedirs(folder, exist_ok=True)
+            try:
+                os.makedirs(folder, exist_ok=True)
+            except OSError as err:
+                raise DatabaseTidakBisaDibuka(path, err)
 
-    conn = sqlite3.connect(path, timeout=15)
+    try:
+        conn = sqlite3.connect(path, timeout=15)
+    except sqlite3.OperationalError as err:
+        # Paling sering terjadi saat deploy: folder disk permanen tidak bisa
+        # ditulis oleh pengguna yang menjalankan aplikasi.
+        raise DatabaseTidakBisaDibuka(path, err)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     # Menunggu kalau ada proses lain yang sedang menulis, bukan langsung gagal.

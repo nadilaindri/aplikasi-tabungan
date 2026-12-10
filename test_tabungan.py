@@ -1131,6 +1131,43 @@ class TestEmailPengguna(unittest.TestCase):
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+class TestDatabaseDeploy(unittest.TestCase):
+    """Hal yang menentukan berhasil-tidaknya aplikasi hidup di server."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp(prefix="tes-tabungan-disk-")
+
+    def tearDown(self):
+        os.chmod(self.tmpdir, 0o700)
+        shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+    def test_folder_database_dibuat_otomatis(self):
+        """Disk permanen yang baru dipasang masih kosong — folder harus dibuat."""
+        jalur = os.path.join(self.tmpdir, "data", "baru", "tabungan.db")
+        conn = connect(jalur)
+        try:
+            self.assertTrue(os.path.isfile(jalur))
+        finally:
+            conn.close()
+
+    def test_pesan_jelas_saat_folder_tidak_bisa_ditulis(self):
+        from tabungan.database import DatabaseTidakBisaDibuka
+
+        if os.geteuid() == 0:
+            raise unittest.SkipTest("root menembus izin folder")
+
+        terkunci = os.path.join(self.tmpdir, "terkunci")
+        os.makedirs(terkunci)
+        os.chmod(terkunci, 0o500)  # boleh dibaca, tidak boleh ditulis
+
+        with self.assertRaises(DatabaseTidakBisaDibuka) as ctx:
+            connect(os.path.join(terkunci, "tabungan.db"))
+
+        pesan = str(ctx.exception)
+        self.assertIn("Tidak bisa membuka database", pesan)
+        self.assertIn("TABUNGAN_DB", pesan)
+
+
 class TestSesiDatabase(unittest.TestCase):
     """Penyimpanan sesi di database."""
 
