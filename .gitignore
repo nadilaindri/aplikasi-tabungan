@@ -1,0 +1,21 @@
+# Data pribadi — JANGAN pernah ikut ke repository
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Rahasia
+.env
+.env.local
+
+# Bawaan Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Arsip
+*.zip

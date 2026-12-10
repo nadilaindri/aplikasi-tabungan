@@ -1,0 +1,3 @@
+# Aplikasi ini hanya memakai modul bawaan Python.
+# Satu-satunya tambahan adalah server WSGI untuk production.
+gunicorn>=21.2

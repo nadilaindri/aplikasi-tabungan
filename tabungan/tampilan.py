@@ -1,0 +1,556 @@
+"""Tampilan (HTML + CSS) aplikasi tabungan versi web.
+
+Modul ini hanya merangkai halaman menjadi teks HTML. Urusan permintaan HTTP,
+cookie, dan routing ada di tabungan/wsgi.py, supaya tampilan bisa diuji
+sendiri dan bisa dipakai baik oleh server pengembangan maupun gunicorn.
+"""
+
+import html
+
+from . import transaksi as trx
+from .utils import format_uang
+
+
+# --------------------------------------------------------------------------
+# Tampilan (HTML)
+# --------------------------------------------------------------------------
+CSS = """
+* { box-sizing: border-box; }
+body { margin: 0; color: #1b1b1f; background: #eef1f5;
+       background-image: linear-gradient(180deg, #e7ecf3 0%, #eef1f5 320px);
+       font: 15px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; }
+a { color: #0b5cab; }
+.wadah { max-width: 940px; margin: 0 auto; padding: 26px 20px 60px; }
+.judul-app { font-size: 26px; font-weight: 700; margin: 0 0 4px; }
+.judul-bagian { font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
+                color: #5f6368; font-weight: 600; margin: 0 0 10px 4px; }
+.sub { color: #5f6368; margin: 0 0 24px; }
+.kartu { background: #fff; border: 1px solid #e6e8ec; border-radius: 16px;
+         padding: 22px; margin-bottom: 18px;
+         box-shadow: 0 2px 10px rgba(16, 24, 40, .05); }
+.kartu h2 { font-size: 13px; margin: 0 0 16px; text-transform: uppercase;
+            letter-spacing: .07em; color: #5f6368; }
+label { display: block; font-size: 13px; font-weight: 600; color: #3c4043;
+        margin: 10px 0 5px; }
+input[type=text], input[type=password], input[type=date], select {
+  width: 100%; padding: 10px 12px; border: 1px solid #d3d6db; border-radius: 10px;
+  font-size: 15px; background: #fbfbfc;
+  transition: border-color .15s, box-shadow .15s, background .15s; }
+input[type=text]:focus, input[type=password]:focus, input[type=date]:focus {
+  outline: none; border-color: #0b5cab; background: #fff;
+  box-shadow: 0 0 0 3px rgba(11, 92, 171, .16); }
+button { cursor: pointer; border: 0; border-radius: 8px; padding: 10px 16px;
+         font-size: 15px; font-weight: 600; color: #fff; background: #0b5cab;
+         white-space: nowrap; }
+button:hover { filter: brightness(1.06); }
+button.masuk { background: linear-gradient(180deg, #149152 0%, #117a3d 100%);
+               box-shadow: 0 2px 6px rgba(17, 122, 61, .28); }
+button.keluar { background: linear-gradient(180deg, #c9342b 0%, #b3261e 100%);
+                box-shadow: 0 2px 6px rgba(179, 38, 30, .26); }
+button.netral { background: #5f6368; }
+button.kecil { padding: 6px 12px; font-size: 13px; font-weight: 500; }
+/* ---------- Header dashboard ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap; margin-bottom: 18px; padding: 20px 24px;
+  border-radius: 16px; color: #fff;
+  background: linear-gradient(135deg, #0b5cab 0%, #09457f 55%, #06335f 100%);
+  box-shadow: 0 10px 28px rgba(9, 56, 105, .26); }
+.topbar .merek { display: flex; align-items: center; gap: 13px; }
+.topbar .logo-kotak { width: 42px; height: 42px; border-radius: 12px;
+  background: rgba(255,255,255,.17); display: flex; align-items: center;
+  justify-content: center; flex: 0 0 auto; }
+.topbar .nama { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.topbar .user { color: rgba(255,255,255,.72); font-size: 13px; }
+button.ghost { background: rgba(255,255,255,.14); color: #fff;
+  border: 1px solid rgba(255,255,255,.34); }
+button.ghost:hover { background: rgba(255,255,255,.24); }
+
+/* ---------- Kartu ringkasan ---------- */
+.ringkasan { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.kartu-saldo { flex: 1 1 290px; padding: 22px 24px; border-radius: 16px;
+  color: #fff; background: linear-gradient(140deg, #0f7a4b 0%, #0a5c38 100%);
+  box-shadow: 0 10px 26px rgba(10, 92, 56, .25); }
+.kartu-saldo .label { font-size: 13px; color: rgba(255,255,255,.8);
+  text-transform: uppercase; letter-spacing: .07em; }
+.kartu-saldo .saldo { font-size: 34px; font-weight: 700; letter-spacing: -.02em;
+  margin-top: 4px; font-variant-numeric: tabular-nums; }
+.kartu-saldo .catatan { font-size: 13px; color: rgba(255,255,255,.78);
+  margin-top: 6px; }
+.stat { flex: 1 1 170px; background: #fff; border: 1px solid #e6e8ec;
+  border-radius: 16px; padding: 20px; display: flex; flex-direction: column;
+  justify-content: center; box-shadow: 0 2px 8px rgba(16,24,40,.05); }
+.stat .label { font-size: 12px; color: #5f6368; text-transform: uppercase;
+  letter-spacing: .06em; }
+.stat .nilai-masuk { font-size: 21px; font-weight: 700; color: #117a3d;
+  margin-top: 5px; font-variant-numeric: tabular-nums; }
+.stat .nilai-keluar { font-size: 21px; font-weight: 700; color: #b3261e;
+  margin-top: 5px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Lencana jenis transaksi ---------- */
+.badge { display: inline-block; padding: 3px 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; }
+.badge.masuk { background: #e6f4ea; color: #10652f; }
+.badge.keluar { background: #fce8e6; color: #8c1d18; }
+.baris-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.baris-form > div { flex: 1 1 150px; }
+.baris-form label { margin-top: 0; }
+.tombol-aksi { flex: 0 0 auto; display: flex; gap: 8px; }
+.tabel-bungkus { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #eef0f3;
+         white-space: nowrap; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+     color: #80868b; font-weight: 600; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: #f8f9fb; }
+td.keterangan { white-space: normal; color: #3c4043; }
+td.jumlah { text-align: right; font-variant-numeric: tabular-nums;
+            font-weight: 600; }
+tr.masuk td.jumlah { color: #117a3d; }
+tr.keluar td.jumlah { color: #b3261e; }
+.filter { display: flex; gap: 6px; margin-bottom: 14px; background: #eef0f3;
+          padding: 4px; border-radius: 11px; width: fit-content; }
+.filter a { padding: 6px 15px; border-radius: 8px; text-decoration: none;
+            color: #5f6368; font-size: 13px; font-weight: 600;
+            transition: background .15s, color .15s; }
+.filter a:hover { color: #1b1b1f; }
+.filter a.aktif { background: #fff; color: #0b5cab;
+                  box-shadow: 0 1px 3px rgba(16, 24, 40, .14); }
+button.hapus { background: transparent; color: #80868b; font-weight: 500;
+               border: 1px solid #e0e2e6; }
+button.hapus:hover { background: #fce8e6; color: #b3261e;
+                     border-color: #f3c2bd; }
+.pesan { padding: 11px 14px; border-radius: 8px; margin-bottom: 16px;
+         font-size: 14px; }
+.pesan.ok { background: #e6f4ea; color: #10652f; border: 1px solid #b7dfc3; }
+.pesan.galat { background: #fce8e6; color: #8c1d18; border: 1px solid #f3c2bd; }
+.kosong { color: #80868b; padding: 16px 0; }
+.bantuan { font-size: 12px; color: #80868b; margin-top: 8px; }
+
+/* ---------- Halaman login & daftar ---------- */
+body.auth-page { background: #0a3c70;
+  background-image:
+    radial-gradient(900px 480px at 12% -10%, #1769bd 0%, rgba(23,105,189,0) 60%),
+    radial-gradient(700px 420px at 100% 110%, #0f7a4b 0%, rgba(15,122,75,0) 55%),
+    linear-gradient(150deg, #0b4b8a 0%, #072c52 100%); }
+body.auth-page .wadah { max-width: 940px; min-height: 100vh; display: flex;
+  align-items: center; justify-content: center; padding: 32px 20px; }
+.auth-kotak { display: flex; width: 100%; background: #fff; border-radius: 20px;
+  overflow: hidden; box-shadow: 0 24px 60px rgba(4, 22, 44, .35);
+  border: 1px solid rgba(255,255,255,.14); }
+
+.auth-brand { flex: 1 1 42%; padding: 38px 32px; color: #fff; display: flex;
+  flex-direction: column; gap: 22px;
+  background: linear-gradient(160deg, #0b5cab 0%, #09457f 48%, #06335f 100%); }
+.auth-brand .logo { display: flex; align-items: center; gap: 11px;
+  font-size: 18px; font-weight: 700; letter-spacing: .01em; }
+.auth-brand .logo-kotak { width: 40px; height: 40px; border-radius: 11px;
+  background: rgba(255,255,255,.16); display: flex; align-items: center;
+  justify-content: center; }
+.auth-brand h2 { font-size: 25px; line-height: 1.25; margin: 0;
+  font-weight: 700; letter-spacing: -.01em; color: #fff; text-transform: none; }
+.auth-brand p.tagline { margin: -10px 0 0; color: rgba(255,255,255,.76);
+  font-size: 14px; }
+.auth-brand ul { list-style: none; margin: auto 0 0; padding: 0;
+  display: flex; flex-direction: column; gap: 13px; }
+.auth-brand li { display: flex; align-items: flex-start; gap: 10px;
+  font-size: 14px; color: rgba(255,255,255,.92); }
+.auth-brand li .tik { flex: 0 0 auto; width: 20px; height: 20px;
+  border-radius: 50%; background: rgba(255,255,255,.18); color: #fff;
+  font-size: 12px; line-height: 20px; text-align: center; font-weight: 700; }
+
+.auth-form { flex: 1 1 58%; padding: 34px 34px 38px; }
+.auth-form h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
+.auth-form .sub-form { margin: 0 0 20px; color: #5f6368; font-size: 14px; }
+
+.tab-radio { position: absolute; opacity: 0; pointer-events: none; }
+.tabs { display: flex; gap: 4px; background: #eef0f3; padding: 4px;
+  border-radius: 11px; margin-bottom: 20px; }
+.tabs label { flex: 1; margin: 0; text-align: center; padding: 9px 8px;
+  border-radius: 8px; font-size: 14px; font-weight: 600; color: #5f6368;
+  cursor: pointer; transition: background .15s, color .15s; }
+.tabs label:hover { color: #1b1b1f; }
+.panel { display: none; }
+#tab-login:checked ~ .panel-login,
+#tab-daftar:checked ~ .panel-daftar { display: block; }
+#tab-login:checked ~ .tabs label[for=tab-login],
+#tab-daftar:checked ~ .tabs label[for=tab-daftar] {
+  background: #fff; color: #0b5cab; box-shadow: 0 1px 3px rgba(16,24,40,.14); }
+
+.auth-form label { font-size: 13px; font-weight: 600; color: #3c4043;
+  margin: 14px 0 6px; }
+.auth-form input[type=text], .auth-form input[type=password] {
+  padding: 11px 12px; border-radius: 10px; border: 1px solid #d3d6db;
+  background: #fbfbfc; transition: border-color .15s, box-shadow .15s; }
+.auth-form input[type=text]:focus, .auth-form input[type=password]:focus {
+  outline: none; border-color: #0b5cab; background: #fff;
+  box-shadow: 0 0 0 3px rgba(11,92,171,.16); }
+.auth-form button[type=submit] { width: 100%; margin-top: 20px; padding: 12px;
+  font-size: 15px; border-radius: 10px;
+  background: linear-gradient(180deg, #0f6ac4 0%, #0b5cab 100%);
+  box-shadow: 0 2px 6px rgba(11,92,171,.3); }
+.auth-form button[type=submit]:hover { filter: brightness(1.06); }
+.auth-form .bantuan { margin-top: 10px; line-height: 1.45; }
+.auth-form .bantuan.tengah { text-align: center; margin-top: 16px;
+  font-size: 13px; }
+.auth-form .bantuan a { color: #0b5cab; text-decoration: none; font-weight: 600; }
+.auth-form .bantuan a:hover { text-decoration: underline; }
+.opsional { font-weight: 400; color: #80868b; }
+.dua-kolom { display: flex; gap: 12px; }
+.dua-kolom > div { flex: 1; }
+.dua-kolom label { margin-top: 14px; }
+
+@media (max-width: 540px) {
+  .wadah { padding: 16px 14px 44px; }
+  .topbar { padding: 16px 18px; gap: 10px; flex-wrap: nowrap; }
+  .topbar .merek { gap: 10px; min-width: 0; }
+  .topbar .logo-kotak { width: 36px; height: 36px; border-radius: 10px; }
+  .topbar .nama { font-size: 16px; }
+  .topbar .user { font-size: 12px; }
+  .topbar button.ghost { padding: 8px 12px; font-size: 13px; }
+  .kartu { padding: 18px; }
+  .kartu-saldo { padding: 18px 20px; }
+  .kartu-saldo .saldo { font-size: 28px; }
+  .stat .nilai-masuk, .stat .nilai-keluar { font-size: 19px; }
+}
+
+@media (max-width: 720px) {
+  .auth-kotak { flex-direction: column; }
+  .auth-brand { padding: 26px 24px; gap: 16px; }
+  .auth-brand h2 { font-size: 21px; }
+  .auth-brand ul { display: none; }
+  .auth-form { padding: 26px 24px 30px; }
+  .dua-kolom { flex-direction: column; gap: 0; }
+  body.auth-page .wadah { padding: 18px 14px; }
+}
+"""
+
+
+def esc(nilai):
+    return html.escape("" if nilai is None else str(nilai))
+
+
+def kerangka(judul, isi, kelas_body=""):
+    return (
+        "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<title>{judul}</title><style>{css}</style></head>"
+        "<body class='{kelas}'><div class='wadah'>{isi}</div></body></html>"
+    ).format(judul=esc(judul), css=CSS, isi=isi, kelas=kelas_body)
+
+
+def blok_pesan(pesan, galat):
+    keluaran = ""
+    if galat:
+        keluaran += "<div class='pesan galat'>{}</div>".format(esc(galat))
+    if pesan:
+        keluaran += "<div class='pesan ok'>{}</div>".format(esc(pesan))
+    return keluaran
+
+
+LOGO_SVG = (
+    "<svg width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='#fff' "
+    "stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'>"
+    "<path d='M20 8V6.6A1.6 1.6 0 0 0 18.4 5H5.2A2.2 2.2 0 0 0 3 7.2v9.6"
+    "A2.2 2.2 0 0 0 5.2 19h13.2a1.6 1.6 0 0 0 1.6-1.6V16'/>"
+    "<path d='M21.5 8.5h-5a3.5 3.5 0 0 0 0 7h5a.5.5 0 0 0 .5-.5v-6"
+    "a.5.5 0 0 0-.5-.5Z'/><path d='M16.8 12h.01'/></svg>"
+)
+
+KEUNGGULAN = (
+    "Uang masuk &amp; uang keluar tercatat rapi",
+    "Saldo dihitung otomatis, tanpa salah hitung",
+    "Password diamankan, data hanya milikmu",
+)
+
+
+def _panel_merek():
+    """Panel biru di sisi kiri halaman login/daftar/lupa password."""
+    keunggulan = "".join(
+        "<li><span class='tik'>&#10003;</span><span>{}</span></li>".format(teks)
+        for teks in KEUNGGULAN
+    )
+    return (
+        "<aside class='auth-brand'>"
+        "<div class='logo'><span class='logo-kotak'>{logo}</span>"
+        "Aplikasi Tabungan</div>"
+        "<h2>Kelola tabunganmu dengan rapi.</h2>"
+        "<p class='tagline'>Catat pemasukan dan pengeluaran setiap hari, "
+        "saldo selalu terbarui.</p>"
+        "<ul>{keunggulan}</ul>"
+        "</aside>"
+    ).format(logo=LOGO_SVG, keunggulan=keunggulan)
+
+
+def _kerangka_auth(judul, isi_panel, pesan=None, galat=None):
+    """Kerangka halaman satu panel (lupa password, atur ulang, pesan)."""
+    return kerangka(
+        judul,
+        "<div class='auth-kotak'>{merek}<section class='auth-form'>"
+        "{pesan_blok}{isi}</section></div>".format(
+            merek=_panel_merek(),
+            pesan_blok=blok_pesan(pesan, galat),
+            isi=isi_panel,
+        ),
+        kelas_body="auth-page",
+    )
+
+
+def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
+    """Halaman login + daftar. `tab` menentukan panel mana yang terbuka."""
+    nilai = nilai or {}
+    daftar_aktif = (tab == "daftar")
+
+    return kerangka(
+        "Login - Aplikasi Tabungan",
+        "<div class='auth-kotak'>"
+        "{merek}"
+        "<section class='auth-form'>"
+        "{pesan_blok}"
+        "<input class='tab-radio' type='radio' name='tab' id='tab-login'{cl}>"
+        "<input class='tab-radio' type='radio' name='tab' id='tab-daftar'{cd}>"
+        "<div class='tabs'>"
+        "<label for='tab-login'>Login</label>"
+        "<label for='tab-daftar'>Daftar Akun</label>"
+        "</div>"
+        # --- panel login ---
+        "<div class='panel panel-login'>"
+        "<h1>Selamat datang kembali</h1>"
+        "<p class='sub-form'>Masuk untuk melihat saldo tabunganmu.</p>"
+        "<form method='post' action='/login'>"
+        "<label for='lu'>Username</label>"
+        "<input id='lu' type='text' name='username' value='{u}' "
+        "placeholder='username kamu' autocomplete='username'{fokus_login}>"
+        "<label for='lp'>Password</label>"
+        "<input id='lp' type='password' name='password' placeholder='&bull;&bull;&bull;"
+        "&bull;&bull;&bull;&bull;&bull;' autocomplete='current-password'>"
+        "<button type='submit'>Login</button>"
+        "<p class='bantuan tengah'><a href='/lupa-password'>Lupa password?</a></p>"
+        "</form></div>"
+        # --- panel daftar ---
+        "<div class='panel panel-daftar'>"
+        "<h1>Buat akun baru</h1>"
+        "<p class='sub-form'>Gratis, dan datanya tersimpan di komputermu sendiri.</p>"
+        "<form method='post' action='/daftar'>"
+        "<label for='dn'>Nama lengkap</label>"
+        "<input id='dn' type='text' name='nama' value='{n}' "
+        "placeholder='Nama lengkap kamu'{fokus_daftar}>"
+        "<label for='du'>Username</label>"
+        "<input id='du' type='text' name='username' value='{du}' "
+        "placeholder='misal: nadila' autocomplete='username'>"
+        "<label for='de'>Email <span class='opsional'>(opsional)</span></label>"
+        "<input id='de' type='text' name='email' value='{de}' "
+        "placeholder='nama@contoh.com' autocomplete='email'>"
+        "<div class='dua-kolom'>"
+        "<div><label for='dp'>Password</label>"
+        "<input id='dp' type='password' name='password' "
+        "autocomplete='new-password'></div>"
+        "<div><label for='dp2'>Ulangi password</label>"
+        "<input id='dp2' type='password' name='password2' "
+        "autocomplete='new-password'></div>"
+        "</div>"
+        "<p class='bantuan'>Username 3-30 karakter (huruf, angka, titik, "
+        "garis bawah, strip). Password minimal 6 karakter. Email dipakai kalau "
+        "suatu saat kamu lupa password.</p>"
+        "<button type='submit'>Daftar &amp; Login</button>"
+        "</form></div>"
+        "</section></div>".format(
+            merek=_panel_merek(),
+            pesan_blok=blok_pesan(pesan, galat),
+            cl="" if daftar_aktif else " checked",
+            cd=" checked" if daftar_aktif else "",
+            fokus_login="" if daftar_aktif else " autofocus",
+            fokus_daftar=" autofocus" if daftar_aktif else "",
+            u=esc(nilai.get("username")),
+            n=esc(nilai.get("nama")),
+            du=esc(nilai.get("daftar_username")),
+            de=esc(nilai.get("email")),
+        ),
+        kelas_body="auth-page",
+    )
+
+
+def _baris_tabel(daftar_trx, csrf):
+    if not daftar_trx:
+        return "<p class='kosong'>Belum ada transaksi. Catat yang pertama di atas.</p>"
+
+    baris = []
+    for b in daftar_trx:
+        tanda = "+" if b["jenis"] == trx.JENIS_MASUK else "-"
+        baris.append(
+            "<tr class='{jenis}'><td>{tanggal}</td>"
+            "<td><span class='badge {jenis}'>{label}</span></td>"
+            "<td class='jumlah'>{tanda}{jumlah}</td>"
+            "<td class='keterangan'>{ket}</td>"
+            "<td style='text-align:right'><form method='post' action='/hapus' "
+            "onsubmit=\"return confirm('Hapus transaksi ini?')\">"
+            "<input type='hidden' name='csrf' value='{csrf}'>"
+            "<input type='hidden' name='id' value='{id}'>"
+            "<button class='hapus kecil' type='submit'>Hapus</button>"
+            "</form></td></tr>".format(
+                jenis=esc(b["jenis"]),
+                tanggal=esc(b["tanggal"]),
+                label=esc(b["jenis"].capitalize()),
+                tanda=tanda,
+                jumlah=esc(format_uang(b["jumlah"])),
+                ket=esc(b["keterangan"] or "-"),
+                csrf=esc(csrf),
+                id=int(b["id"]),
+            )
+        )
+    return (
+        "<div class='tabel-bungkus'><table><thead><tr><th>Tanggal</th><th>Jenis</th>"
+        "<th style='text-align:right'>Jumlah</th><th>Keterangan</th><th></th>"
+        "</tr></thead><tbody>" + "".join(baris) + "</tbody></table></div>"
+    )
+
+
+def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
+                      pesan=None, galat=None):
+    tombol_filter = []
+    for kode, label in (("semua", "Semua"), ("masuk", "Masuk"), ("keluar", "Keluar")):
+        kelas = " class='aktif'" if kode == filter_aktif else ""
+        tombol_filter.append(
+            "<a href='/?filter={}'{}>{}</a>".format(kode, kelas, label)
+        )
+
+    return kerangka(
+        "Tabungan {}".format(user["nama"]),
+        # Satu template utuh: jangan gabung dengan '+' lalu .format(), karena
+        # .format() hanya akan mengenai potongan string terakhir.
+        "<div class='topbar'>"
+        "<div class='merek'><span class='logo-kotak'>{logo}</span>"
+        "<div><div class='nama'>Halo, {nama}</div>"
+        "<div class='user'>@{username}</div></div></div>"
+        "<form method='post' action='/logout'>"
+        "<input type='hidden' name='csrf' value='{csrf}'>"
+        "<button class='ghost' type='submit'>Logout</button></form></div>"
+        "{pesan_blok}"
+        "<h2 class='judul-bagian'>Ringkasan Tabungan</h2>"
+        "<div class='ringkasan'>"
+        "<div class='kartu-saldo'><div class='label'>Saldo</div>"
+        "<div class='saldo'>{saldo}</div>"
+        "<div class='catatan'>{n} transaksi tercatat</div></div>"
+        "<div class='stat'><div class='label'>Total uang masuk</div>"
+        "<div class='nilai-masuk'>{masuk}</div></div>"
+        "<div class='stat'><div class='label'>Total uang keluar</div>"
+        "<div class='nilai-keluar'>{keluar}</div></div>"
+        "</div>"
+        "<div class='kartu'><h2>Catat Transaksi</h2>"
+        "<form method='post' action='/transaksi'>"
+        "<input type='hidden' name='csrf' value='{csrf}'>"
+        "<div class='baris-form'>"
+        "<div><label for='j'>Jumlah (Rp)</label>"
+        "<input id='j' type='text' name='jumlah' placeholder='50.000' autofocus></div>"
+        "<div style='flex:2 1 240px'><label for='k'>Keterangan</label>"
+        "<input id='k' type='text' name='keterangan' placeholder='Gaji, belanja, ...'>"
+        "</div>"
+        "<div><label for='t'>Tanggal</label>"
+        "<input id='t' type='date' name='tanggal' value='{hari_ini}'></div>"
+        "<div class='tombol-aksi'>"
+        "<button class='masuk' type='submit' name='jenis' value='masuk'>"
+        "+ Uang Masuk</button>"
+        "<button class='keluar' type='submit' name='jenis' value='keluar'>"
+        "- Uang Keluar</button></div>"
+        "</div></form></div>"
+        "<div class='kartu'><h2>Riwayat Transaksi</h2>"
+        "<div class='filter'>{filter}</div>{tabel}</div>".format(
+            logo=LOGO_SVG,
+            nama=esc(user["nama"]),
+            username=esc(user["username"]),
+            csrf=esc(csrf),
+            pesan_blok=blok_pesan(pesan, galat),
+            saldo=esc(format_uang(info["saldo"])),
+            masuk=esc(format_uang(info["total_masuk"])),
+            keluar=esc(format_uang(info["total_keluar"])),
+            n=info["jumlah_transaksi"],
+            hari_ini=esc(hari_ini),
+            filter="".join(tombol_filter),
+            tabel=_baris_tabel(daftar_trx, csrf),
+        ),
+    )
+
+
+def halaman_konfirmasi_minus(pesan_galat, data, csrf):
+    return kerangka(
+        "Saldo tidak cukup",
+        "<h1 class='judul-app'>Saldo tidak cukup</h1>"
+        "<div class='kartu'>"
+        "<div class='pesan galat'>{pesan}</div>"
+        "<p>Tetap catat transaksi ini? Saldo tabungan akan menjadi minus.</p>"
+        "<div style='display:flex; gap:10px'>"
+        "<form method='post' action='/transaksi'>"
+        "<input type='hidden' name='csrf' value='{csrf}'>"
+        "<input type='hidden' name='jenis' value='keluar'>"
+        "<input type='hidden' name='jumlah' value='{jumlah}'>"
+        "<input type='hidden' name='keterangan' value='{ket}'>"
+        "<input type='hidden' name='tanggal' value='{tanggal}'>"
+        "<input type='hidden' name='paksa' value='1'>"
+        "<button class='keluar' type='submit'>Ya, tetap catat</button></form>"
+        "<form method='get' action='/'>"
+        "<button class='netral' type='submit'>Batal</button></form>"
+        "</div></div>".format(
+            pesan=esc(pesan_galat),
+            csrf=esc(csrf),
+            jumlah=esc(data.get("jumlah")),
+            ket=esc(data.get("keterangan")),
+            tanggal=esc(data.get("tanggal")),
+        ),
+    )
+
+
+# --------------------------------------------------------------------------
+# Lupa password
+# --------------------------------------------------------------------------
+def halaman_lupa_password(pesan=None, galat=None, nilai=None):
+    nilai = nilai or {}
+    return _kerangka_auth(
+        "Lupa password - Aplikasi Tabungan",
+        "<h1>Lupa password</h1>"
+        "<p class='sub-form'>Masukkan username atau email akunmu. Kalau akunnya "
+        "ada dan punya email, kami kirim tautan untuk membuat password baru.</p>"
+        "<form method='post' action='/lupa-password'>"
+        "<label for='fi'>Username atau email</label>"
+        "<input id='fi' type='text' name='identitas' value='{id}' "
+        "placeholder='username atau nama@contoh.com' autofocus>"
+        "<button type='submit'>Kirim tautan reset</button>"
+        "<p class='bantuan tengah'><a href='/login'>Kembali ke login</a></p>"
+        "</form>".format(id=esc(nilai.get("identitas"))),
+        pesan, galat,
+    )
+
+
+def halaman_reset_password(token, pesan=None, galat=None):
+    return _kerangka_auth(
+        "Buat password baru - Aplikasi Tabungan",
+        "<h1>Buat password baru</h1>"
+        "<p class='sub-form'>Masukkan password barumu. Setelah ini kamu akan "
+        "logout dari semua perangkat.</p>"
+        "<form method='post' action='/reset-password'>"
+        "<input type='hidden' name='token' value='{token}'>"
+        "<label for='np'>Password baru</label>"
+        "<input id='np' type='password' name='password' "
+        "autocomplete='new-password' autofocus>"
+        "<label for='np2'>Ulangi password baru</label>"
+        "<input id='np2' type='password' name='password2' "
+        "autocomplete='new-password'>"
+        "<p class='bantuan'>Password minimal 6 karakter.</p>"
+        "<button type='submit'>Simpan password baru</button>"
+        "</form>".format(token=esc(token)),
+        pesan, galat,
+    )
+
+
+def halaman_pesan_auth(judul, teks, tautan="/login",
+                       tautan_teks="Kembali ke login", galat=False):
+    """Halaman info satu paragraf: tautan terkirim, token kedaluwarsa, dsb."""
+    kelas = "pesan galat" if galat else "pesan ok"
+    return _kerangka_auth(
+        "{} - Aplikasi Tabungan".format(judul),
+        "<h1>{judul}</h1>"
+        "<div class='{kelas}'>{teks}</div>"
+        "<p class='bantuan tengah'><a href='{tautan}'>{tautan_teks}</a></p>".format(
+            judul=esc(judul), kelas=kelas, teks=esc(teks),
+            tautan=esc(tautan), tautan_teks=esc(tautan_teks),
+        ),
+    )
