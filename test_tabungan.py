@@ -16,7 +16,8 @@ import urllib.parse
 import urllib.request
 
 from tabungan import transaksi as trx
-from tabungan.auth import AuthError, Sesi, login, register
+from tabungan.auth import (PANJANG_PASSWORD_MIN, AuthError, Sesi, login,
+                           register)
 from tabungan.database import connect
 from tabungan.utils import ValidasiError, format_uang, parse_tanggal, parse_uang
 
@@ -58,26 +59,26 @@ class BasisTest(unittest.TestCase):
 
 class TestAuth(BasisTest):
     def test_register_lalu_login(self):
-        register(self.conn, "nadila", "rahasia123", "Nadila")
-        user = login(self.conn, "nadila", "rahasia123")
+        register(self.conn, "nadila", "rahasia123456", "Nadila")
+        user = login(self.conn, "nadila", "rahasia123456")
         self.assertEqual(user["username"], "nadila")
         self.assertEqual(user["nama"], "Nadila")
 
     def test_password_tidak_disimpan_polos(self):
-        register(self.conn, "nadila", "rahasia123", "Nadila")
+        register(self.conn, "nadila", "rahasia123456", "Nadila")
         baris = self.conn.execute(
             "SELECT password_hash, salt FROM users WHERE username = 'nadila'"
         ).fetchone()
-        self.assertNotIn("rahasia123", baris["password_hash"])
+        self.assertNotIn("rahasia123456", baris["password_hash"])
         self.assertEqual(len(baris["salt"]), 32)
 
     def test_username_tidak_boleh_ganda(self):
-        register(self.conn, "nadila", "rahasia123", "Nadila")
+        register(self.conn, "nadila", "rahasia123456", "Nadila")
         with self.assertRaises(AuthError):
-            register(self.conn, "NADILA", "lainnya123", "Nadila Lain")
+            register(self.conn, "NADILA", "lainnya123456", "Nadila Lain")
 
     def test_login_password_salah(self):
-        register(self.conn, "nadila", "rahasia123", "Nadila")
+        register(self.conn, "nadila", "rahasia123456", "Nadila")
         with self.assertRaises(AuthError):
             login(self.conn, "nadila", "rahasia124")
 
@@ -87,16 +88,18 @@ class TestAuth(BasisTest):
 
     def test_validasi_pendaftaran(self):
         with self.assertRaises(ValidasiError):
-            register(self.conn, "ab", "rahasia123", "Pendek")  # username < 3
+            register(self.conn, "ab", "rahasia123456", "Pendek")  # username < 3
         with self.assertRaises(ValidasiError):
-            register(self.conn, "nadila", "12345", "Nadila")  # password < 6
+            # Satu karakter kurang dari batas, berapa pun batasnya disetel.
+            register(self.conn, "nadila",
+                     "a" * (PANJANG_PASSWORD_MIN - 1), "Nadila")
         with self.assertRaises(ValidasiError):
-            register(self.conn, "nadila", "rahasia123", "   ")  # nama kosong
+            register(self.conn, "nadila", "rahasia123456", "   ")  # nama kosong
         with self.assertRaises(ValidasiError):
-            register(self.conn, "nadila spasi", "rahasia123", "Nadila")
+            register(self.conn, "nadila spasi", "rahasia123456", "Nadila")
 
     def test_sesi_login_logout(self):
-        self.sesi.daftar_lalu_masuk("nadila", "rahasia123", "Nadila")
+        self.sesi.daftar_lalu_masuk("nadila", "rahasia123456", "Nadila")
         self.assertTrue(self.sesi.aktif)
 
         keluar = self.sesi.keluar()
@@ -111,7 +114,7 @@ class TestAuth(BasisTest):
 class TestTransaksi(BasisTest):
     def setUp(self):
         BasisTest.setUp(self)
-        self.user = self.sesi.daftar_lalu_masuk("nadila", "rahasia123", "Nadila")
+        self.user = self.sesi.daftar_lalu_masuk("nadila", "rahasia123456", "Nadila")
         self.uid = self.user["id"]
 
     def test_saldo_awal_nol(self):
@@ -176,7 +179,7 @@ class TestTransaksi(BasisTest):
         trx.tambah_masuk(self.conn, self.uid, 500000, "Punya Nadila")
 
         self.sesi.keluar()
-        user2 = self.sesi.daftar_lalu_masuk("budi", "rahasia123", "Budi")
+        user2 = self.sesi.daftar_lalu_masuk("budi", "rahasia123456", "Budi")
         self.assertEqual(trx.saldo(self.conn, user2["id"]), 0)
         self.assertEqual(trx.daftar(self.conn, user2["id"]), [])
 
@@ -207,7 +210,7 @@ class TestGUIDibangun(unittest.TestCase):
             app.withdraw()
             self.assertEqual(app.layar.__class__.__name__, "LayarLogin")
 
-            app.sesi.daftar_lalu_masuk("nadila", "rahasia123", "Nadila")
+            app.sesi.daftar_lalu_masuk("nadila", "rahasia123456", "Nadila")
             app.tampilkan_dashboard()
             self.assertEqual(app.layar.__class__.__name__, "LayarDashboard")
 
@@ -282,7 +285,7 @@ class TestWeb(unittest.TestCase):
         cls.thread.join(timeout=5)
         shutil.rmtree(cls.tmpdir, ignore_errors=True)
 
-    def klien_login(self, username, nama="Pengguna Tes", password="rahasia123"):
+    def klien_login(self, username, nama="Pengguna Tes", password="rahasia123456"):
         klien = KlienWeb(self.port)
         status, isi = klien.post("/daftar", {
             "nama": nama, "username": username,
@@ -323,7 +326,7 @@ class TestWeb(unittest.TestCase):
         self.klien_login("web_login2")
         klien = KlienWeb(self.port)
         status, isi = klien.post("/login", {
-            "username": "web_login2", "password": "rahasia123",
+            "username": "web_login2", "password": "rahasia123456",
         })
         self.assertEqual(status, 200)
         self.assertIn("Ringkasan Tabungan", isi)
@@ -479,7 +482,7 @@ class TestWeb(unittest.TestCase):
         klien = KlienWeb(self.port)
         status, isi = klien.post("/daftar", {
             "nama": "Orang Lain", "username": "web_ganda",
-            "password": "rahasia123", "password2": "rahasia123",
+            "password": "rahasia123456", "password2": "rahasia123456",
         })
         self.assertEqual(status, 400)
         self.assertIn("sudah terpakai", isi)
@@ -488,7 +491,7 @@ class TestWeb(unittest.TestCase):
         klien = KlienWeb(self.port)
         status, isi = klien.post("/daftar", {
             "nama": "Beda Password", "username": "web_beda",
-            "password": "rahasia123", "password2": "rahasia124",
+            "password": "rahasia123456", "password2": "rahasia124",
         })
         self.assertEqual(status, 400)
         self.assertIn("tidak sama", isi)
@@ -497,7 +500,7 @@ class TestWeb(unittest.TestCase):
         klien = KlienWeb(self.port)
         status, isi = klien.post("/daftar", {
             "nama": "Tab Daftar", "username": "ab",  # username terlalu pendek
-            "password": "rahasia123", "password2": "rahasia123",
+            "password": "rahasia123456", "password2": "rahasia123456",
         })
         self.assertEqual(status, 400)
         self.assertIn("id='tab-daftar' checked", isi)
@@ -549,7 +552,7 @@ class TestWeb(unittest.TestCase):
 
         # Password yang benar pun ikut ditahan selama masa tunggu
         status, _isi = klien.post("/login", {
-            "username": "web_batas", "password": "rahasia123",
+            "username": "web_batas", "password": "rahasia123456",
         })
         self.assertEqual(status, 429)
 
@@ -568,7 +571,7 @@ class TestWeb(unittest.TestCase):
             conn.close()
 
         status, _isi = klien.post("/login", {
-            "username": "web_reset", "password": "rahasia123",
+            "username": "web_reset", "password": "rahasia123456",
         })
         self.assertEqual(status, 200)
 
@@ -653,6 +656,33 @@ class TestSiapProduksi(unittest.TestCase):
     def _semua_header(self, headers, nama):
         return [v for k, v in headers if k.lower() == nama.lower()]
 
+    def test_batas_password_cukup_panjang_untuk_publik(self):
+        """Halaman login terbuka ke internet, jadi 6 karakter tidak cukup."""
+        self.assertGreaterEqual(PANJANG_PASSWORD_MIN, 12)
+
+    def test_pendaftaran_menolak_password_pendek(self):
+        pendek = "a" * (PANJANG_PASSWORD_MIN - 1)
+        status, _headers, isi = panggil_wsgi(
+            self.aplikasi, metode="POST", jalur="/daftar",
+            form={"nama": "Uji Pendek", "username": "ujipendek",
+                  "password": pendek, "password2": pendek})
+        self.assertTrue(status.startswith("400"))
+        self.assertIn("minimal {} karakter".format(PANJANG_PASSWORD_MIN), isi)
+
+        pas = "a" * PANJANG_PASSWORD_MIN
+        status, _headers, _isi = panggil_wsgi(
+            self.aplikasi, metode="POST", jalur="/daftar",
+            form={"nama": "Uji Pas", "username": "ujipas",
+                  "password": pas, "password2": pas})
+        self.assertTrue(status.startswith("303"))
+
+    def test_teks_bantuan_ikut_batas_yang_berlaku(self):
+        """Angka di layar tidak boleh beda dengan yang dicek di server."""
+        _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertIn(
+            "Password minimal {} karakter".format(PANJANG_PASSWORD_MIN), isi)
+        self.assertNotIn("minimal 6 karakter", isi)
+
     def test_header_keamanan_terpasang(self):
         status, headers, _isi = panggil_wsgi(self.aplikasi)
         self.assertTrue(status.startswith("200"))
@@ -666,7 +696,7 @@ class TestSiapProduksi(unittest.TestCase):
 
     def test_https_memberi_hsts_dan_cookie_secure(self):
         data = {"nama": "Orang HTTPS", "username": "https_user",
-                "password": "rahasia123", "password2": "rahasia123"}
+                "password": "rahasia123456", "password2": "rahasia123456"}
         status, headers, _isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/daftar", form=data,
             skema="https")
@@ -682,7 +712,7 @@ class TestSiapProduksi(unittest.TestCase):
 
     def test_http_tidak_memberi_flag_secure(self):
         data = {"nama": "Orang HTTP", "username": "http_user",
-                "password": "rahasia123", "password2": "rahasia123"}
+                "password": "rahasia123456", "password2": "rahasia123456"}
         _status, headers, _isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/daftar", form=data,
             skema="http")
@@ -701,7 +731,7 @@ class TestSiapProduksi(unittest.TestCase):
 
     def test_token_sesi_tidak_disimpan_polos(self):
         data = {"nama": "Orang Token", "username": "token_user",
-                "password": "rahasia123", "password2": "rahasia123"}
+                "password": "rahasia123456", "password2": "rahasia123456"}
         _status, headers, _isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/daftar", form=data)
         cookie = self._header(headers, "Set-Cookie")
@@ -746,7 +776,7 @@ class TestLupaPassword(unittest.TestCase):
 
     # --- bantuan ------------------------------------------------------
     def daftar(self, username="pelupa", email="pelupa@contoh.com",
-               password="rahasia123"):
+               password="rahasia123456"):
         status, headers, _isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/daftar", form={
                 "nama": "Si Pelupa", "username": username, "email": email,
@@ -768,7 +798,7 @@ class TestLupaPassword(unittest.TestCase):
         tautan = self.terkirim[-1]["tautan"]
         return tautan.split("token=", 1)[1]
 
-    def login(self, username="pelupa", password="rahasia123"):
+    def login(self, username="pelupa", password="rahasia123456"):
         return panggil_wsgi(self.aplikasi, metode="POST", jalur="/login",
                             form={"username": username, "password": password})
 
@@ -811,7 +841,7 @@ class TestLupaPassword(unittest.TestCase):
         self.assertIn("Password berhasil diganti", isi)
 
         # Password lama tidak berlaku, yang baru berlaku
-        status, _headers, _isi = self.login(password="rahasia123")
+        status, _headers, _isi = self.login(password="rahasia123456")
         self.assertTrue(status.startswith("401"))
         status, _headers, _isi = self.login(password="passwordbaru1")
         self.assertTrue(status.startswith("303"))
@@ -827,8 +857,8 @@ class TestLupaPassword(unittest.TestCase):
 
         status, _headers, isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/reset-password",
-            form={"token": token, "password": "lagilagi123",
-                  "password2": "lagilagi123"})
+            form={"token": token, "password": "lagilagi123456",
+                  "password2": "lagilagi123456"})
         self.assertTrue(status.startswith("400"))
         self.assertIn("Tautan tidak berlaku", isi)
 
@@ -881,9 +911,12 @@ class TestLupaPassword(unittest.TestCase):
 
         status, _headers, isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/reset-password",
-            form={"token": token, "password": "123", "password2": "123"})
+            form={"token": token,
+                  "password": "a" * (PANJANG_PASSWORD_MIN - 1),
+                  "password2": "a" * (PANJANG_PASSWORD_MIN - 1)})
         self.assertTrue(status.startswith("400"))
-        self.assertIn("minimal 6 karakter", isi)
+        self.assertIn(
+            "minimal {} karakter".format(PANJANG_PASSWORD_MIN), isi)
 
     def test_reset_memutus_semua_sesi_lama(self):
         from tabungan.wsgi import NAMA_COOKIE
@@ -953,7 +986,7 @@ class TestLupaPassword(unittest.TestCase):
         self.daftar()
         for _ in range(BATAS_GAGAL):
             self.login(password="salah-terus")
-        status, _headers, _isi = self.login(password="rahasia123")
+        status, _headers, _isi = self.login(password="rahasia123456")
         self.assertTrue(status.startswith("429"))
 
         self.minta_tautan()
@@ -969,8 +1002,8 @@ class TestLupaPassword(unittest.TestCase):
         status, _headers, isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/daftar", form={
                 "nama": "Email Aneh", "username": "emailaneh",
-                "email": "bukan-email", "password": "rahasia123",
-                "password2": "rahasia123",
+                "email": "bukan-email", "password": "rahasia123456",
+                "password2": "rahasia123456",
             })
         self.assertTrue(status.startswith("400"))
         self.assertIn("Format email tidak valid", isi)
@@ -980,8 +1013,8 @@ class TestLupaPassword(unittest.TestCase):
         status, _headers, isi = panggil_wsgi(
             self.aplikasi, metode="POST", jalur="/daftar", form={
                 "nama": "Orang Lain", "username": "oranglain",
-                "email": "pelupa@contoh.com", "password": "rahasia123",
-                "password2": "rahasia123",
+                "email": "pelupa@contoh.com", "password": "rahasia123456",
+                "password2": "rahasia123456",
             })
         self.assertTrue(status.startswith("400"))
         self.assertIn("sudah terdaftar", isi)
@@ -993,7 +1026,7 @@ class TestResetToken(unittest.TestCase):
     def setUp(self):
         from tabungan.auth import register
         self.conn = connect(":memory:")
-        self.user = register(self.conn, "pemilik", "rahasia123", "Pemilik",
+        self.user = register(self.conn, "pemilik", "rahasia123456", "Pemilik",
                              "pemilik@contoh.com")
 
     def tearDown(self):
@@ -1055,7 +1088,7 @@ class TestEmailPengguna(unittest.TestCase):
 
     def test_email_opsional(self):
         from tabungan.auth import register
-        user = register(self.conn, "tanpamail", "rahasia123", "Tanpa Email")
+        user = register(self.conn, "tanpamail", "rahasia123456", "Tanpa Email")
         self.assertIsNone(user["email"])
 
     def test_email_dirapikan(self):
@@ -1063,7 +1096,7 @@ class TestEmailPengguna(unittest.TestCase):
         self.assertEqual(validasi_email("  Nadila@Contoh.COM "),
                          "nadila@contoh.com")
         self.assertIsNone(validasi_email("   "))
-        user = register(self.conn, "rapi", "rahasia123", "Rapi",
+        user = register(self.conn, "rapi", "rahasia123456", "Rapi",
                         " ADA@Contoh.com ")
         self.assertEqual(user["email"], "ada@contoh.com")
 
@@ -1076,7 +1109,7 @@ class TestEmailPengguna(unittest.TestCase):
 
     def test_cari_user_lewat_username_atau_email(self):
         from tabungan.auth import cari_user, register
-        register(self.conn, "nadila", "rahasia123", "Nadila", "n@contoh.com")
+        register(self.conn, "nadila", "rahasia123456", "Nadila", "n@contoh.com")
         self.assertEqual(cari_user(self.conn, "nadila")["email"], "n@contoh.com")
         self.assertEqual(cari_user(self.conn, "N@CONTOH.COM")["username"],
                          "nadila")
@@ -1085,17 +1118,17 @@ class TestEmailPengguna(unittest.TestCase):
 
     def test_ganti_password(self):
         from tabungan.auth import ganti_password, login, register
-        user = register(self.conn, "ganti", "rahasia123", "Ganti")
+        user = register(self.conn, "ganti", "rahasia123456", "Ganti")
         ganti_password(self.conn, user["id"], "passwordbaru1")
 
         with self.assertRaises(AuthError):
-            login(self.conn, "ganti", "rahasia123")
+            login(self.conn, "ganti", "rahasia123456")
         self.assertEqual(login(self.conn, "ganti", "passwordbaru1")["username"],
                          "ganti")
 
     def test_ganti_password_terlalu_pendek(self):
         from tabungan.auth import ganti_password, register
-        user = register(self.conn, "pendek", "rahasia123", "Pendek")
+        user = register(self.conn, "pendek", "rahasia123456", "Pendek")
         with self.assertRaises(ValidasiError):
             ganti_password(self.conn, user["id"], "123")
 
@@ -1174,7 +1207,7 @@ class TestSesiDatabase(unittest.TestCase):
     def setUp(self):
         from tabungan.auth import register
         self.conn = connect(":memory:")
-        self.user = register(self.conn, "pemilik", "rahasia123", "Pemilik")
+        self.user = register(self.conn, "pemilik", "rahasia123456", "Pemilik")
 
     def tearDown(self):
         self.conn.close()

@@ -8,6 +8,7 @@ sendiri dan bisa dipakai baik oleh server pengembangan maupun gunicorn.
 import html
 
 from . import transaksi as trx
+from .auth import PANJANG_PASSWORD_MIN
 from .utils import format_uang
 
 
@@ -350,8 +351,9 @@ def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
         "autocomplete='new-password'></div>"
         "</div>"
         "<p class='bantuan'>Username 3-30 karakter (huruf, angka, titik, "
-        "garis bawah, strip). Password minimal 6 karakter. Email dipakai kalau "
-        "suatu saat kamu lupa password.</p>"
+        "garis bawah, strip). Password minimal {min_pw} karakter &mdash; lebih "
+        "aman memakai beberapa kata yang disambung daripada satu kata rumit. "
+        "Email dipakai kalau suatu saat kamu lupa password.</p>"
         "<button type='submit'>Daftar &amp; Login</button>"
         "</form></div>"
         "</section></div>".format(
@@ -359,6 +361,7 @@ def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
             pesan_blok=blok_pesan(pesan, galat),
             cl="" if daftar_aktif else " checked",
             cd=" checked" if daftar_aktif else "",
+            min_pw=PANJANG_PASSWORD_MIN,
             fokus_login="" if daftar_aktif else " autofocus",
             fokus_daftar=" autofocus" if daftar_aktif else "",
             u=esc(nilai.get("username")),
@@ -534,9 +537,9 @@ def halaman_reset_password(token, pesan=None, galat=None):
         "<label for='np2'>Ulangi password baru</label>"
         "<input id='np2' type='password' name='password2' "
         "autocomplete='new-password'>"
-        "<p class='bantuan'>Password minimal 6 karakter.</p>"
+        "<p class='bantuan'>Password minimal {min_pw} karakter.</p>"
         "<button type='submit'>Simpan password baru</button>"
-        "</form>".format(token=esc(token)),
+        "</form>".format(token=esc(token), min_pw=PANJANG_PASSWORD_MIN),
         pesan, galat,
     )
 

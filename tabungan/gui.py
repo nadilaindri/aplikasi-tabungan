@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from . import transaksi as trx
-from .auth import AuthError, Sesi
+from .auth import PANJANG_PASSWORD_MIN, AuthError, Sesi
 from .database import connect
 from .utils import ValidasiError, format_uang
 
@@ -85,7 +85,9 @@ class LayarLogin(ttk.Frame):
             entry.grid(row=i, column=1, pady=4)
 
         ttk.Label(
-            frame, text="Username 3-30 karakter, password minimal 6 karakter.",
+            frame,
+            text="Username 3-30 karakter, password minimal {} karakter.".format(
+                PANJANG_PASSWORD_MIN),
             foreground="#666666",
         ).grid(row=len(baris), column=0, columnspan=2, sticky="w", pady=(8, 0))
 

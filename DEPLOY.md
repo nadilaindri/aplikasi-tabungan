@@ -177,7 +177,8 @@ dan tidak memasang cookie dengan benar.
 - [ ] Buka URL-nya dari HP dan dari laptop lain — tampilannya sudah responsif
 - [ ] Deploy ulang sekali, lalu login lagi. Kalau akunmu masih ada, berarti disk
       permanennya benar
-- [ ] Pakai password yang kuat. Halaman login itu sekarang terbuka untuk publik —
-      sudah ada pembatasan 8 kali percobaan gagal per 15 menit, tapi password lemah
-      tetap berisiko
+- [ ] Pakai password yang kuat. Halaman login itu sekarang terbuka untuk publik.
+      Aplikasi mewajibkan minimal 12 karakter dan menahan setelah 8 kali percobaan
+      gagal dalam 15 menit, tapi paling aman tetap: beberapa kata acak yang
+      disambung, dan tidak dipakai di layanan lain
 - [ ] Backup berkala: unduh `tabungan.db` dari disk platform sesekali

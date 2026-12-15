@@ -11,7 +11,14 @@ from datetime import datetime, timedelta, timezone
 from .utils import ValidasiError, sekarang
 
 ITERASI_PBKDF2 = 120_000
-PANJANG_PASSWORD_MIN = 6
+
+# Panjang minimal password. Awalnya 6, waktu aplikasi ini cuma jalan di laptop
+# sendiri. Dinaikkan ke 12 begitu halaman login ikut terbuka ke internet:
+# pembatasan percobaan login di bawah menahan tebakan yang pelan, tapi tidak
+# menolong kalau passwordnya memang pendek. Semua teks bantuan di antarmuka
+# mengambil angkanya dari sini, jadi tidak ada yang perlu diubah dua kali.
+PANJANG_PASSWORD_MIN = int(os.environ.get("TABUNGAN_PANJANG_PASSWORD", 12))
+
 POLA_USERNAME = re.compile(r"^[A-Za-z0-9._-]{3,30}$")
 POLA_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 

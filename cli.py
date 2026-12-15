@@ -11,7 +11,7 @@ import sys
 from getpass import getpass
 
 from tabungan import transaksi as trx
-from tabungan.auth import AuthError, Sesi
+from tabungan.auth import PANJANG_PASSWORD_MIN, AuthError, Sesi
 from tabungan.database import connect
 from tabungan.utils import ValidasiError, format_uang
 
@@ -46,7 +46,8 @@ def menu_tamu(sesi):
     elif pilih == "2":
         nama = tanya("Nama lengkap: ")
         username = tanya("Username: ")
-        password = getpass("Password (min 6 karakter): ")
+        password = getpass(
+            "Password (min {} karakter): ".format(PANJANG_PASSWORD_MIN))
         ulang = getpass("Ulangi password: ")
         if password != ulang:
             print("[GAGAL] Password tidak sama.")

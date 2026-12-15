@@ -18,7 +18,7 @@ from getpass import getpass
 
 from tabungan import reset as reset_db
 from tabungan import sesi as sesi_db
-from tabungan.auth import cari_user, ganti_password
+from tabungan.auth import PANJANG_PASSWORD_MIN, cari_user, ganti_password
 from tabungan.database import connect
 from tabungan.utils import ValidasiError
 
@@ -77,7 +77,8 @@ def main():
 
         print("Mengatur ulang password untuk: {} ({})".format(
             user["username"], user["nama"]))
-        password = getpass("Password baru (min 6 karakter): ")
+        password = getpass(
+            "Password baru (min {} karakter): ".format(PANJANG_PASSWORD_MIN))
         ulang = getpass("Ulangi password baru: ")
         if password != ulang:
             print("Password tidak sama. Dibatalkan.", file=sys.stderr)

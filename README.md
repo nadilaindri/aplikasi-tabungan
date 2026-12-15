@@ -70,6 +70,7 @@ Browser --https--> reverse proxy / platform hosting --http--> gunicorn --> SQLit
 | `TABUNGAN_BEHIND_PROXY` | `0` | Isi `1` bila ada reverse proxy di depan, supaya `X-Forwarded-Proto` dan `X-Forwarded-For` dipercaya |
 | `TABUNGAN_COOKIE_SECURE` | `auto` | `auto` = flag `Secure` menyala saat https. Isi `1` untuk memaksa |
 | `TABUNGAN_UMUR_SESI` | `1209600` | Umur sesi login dalam detik (14 hari) |
+| `TABUNGAN_PANJANG_PASSWORD` | `12` | Panjang minimal password saat daftar/ganti password |
 | `TABUNGAN_BATAS_GAGAL` | `8` | Jumlah login gagal sebelum ditahan |
 | `TABUNGAN_JENDELA_GAGAL` | `900` | Lama jendela penahanan, dalam detik |
 | `TABUNGAN_BASE_URL` | dari permintaan | Alamat publik aplikasi, untuk tautan di email |
@@ -207,7 +208,7 @@ python3 cli.py --db /path/lain/tabungan.db
 ## Cara pakai
 
 1. **Daftar akun** — nama lengkap, username (3–30 karakter: huruf, angka, `.`, `_`, `-`),
-   password minimal 6 karakter, dan email (opsional — tapi tanpa email, fitur lupa
+   password minimal 12 karakter, dan email (opsional — tapi tanpa email, fitur lupa
    password tidak bisa dipakai). Setelah daftar langsung login.
 2. **Login** — username + password. Lupa? Klik **Lupa password?** di bawah tombol Login.
 3. **Catat transaksi** — isi jumlah, keterangan, dan tanggal (kosongkan = hari ini).
