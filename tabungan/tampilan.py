@@ -6,6 +6,7 @@ sendiri dan bisa dipakai baik oleh server pengembangan maupun gunicorn.
 """
 
 import html
+import os
 
 from . import transaksi as trx
 from .auth import PANJANG_PASSWORD_MIN
@@ -312,11 +313,22 @@ def kerangka(judul, isi, kelas_body=""):
     return (
         "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
-        "<title>{judul}</title><style>{css}</style></head>"
+        "<title>{judul}</title>{ikon}<style>{css}</style></head>"
         "<body class='{kelas}'><div class='wadah'>{isi}</div>"
         "<script>{skrip}</script></body></html>"
     ).format(judul=esc(judul), css=CSS, isi=isi, kelas=kelas_body,
-             skrip=SKRIP_LIHAT_PASSWORD)
+             skrip=SKRIP_LIHAT_PASSWORD, ikon=_tautan_ikon())
+
+
+def _tautan_ikon():
+    """Satu tautan ikon saja: foto kalau ada, kalau tidak logo bawaan.
+
+    Sengaja bukan dua-duanya sekaligus, supaya tidak ada permintaan ke
+    berkas yang tidak ada (404) di setiap kali halaman dibuka.
+    """
+    if favicon_foto_ada():
+        return "<link rel='icon' type='image/png' href='/favicon.png'>"
+    return "<link rel='icon' type='image/svg+xml' href='/favicon.svg'>"
 
 
 def blok_pesan(pesan, galat):
@@ -326,6 +338,36 @@ def blok_pesan(pesan, galat):
     if pesan:
         keluaran += "<div class='pesan ok'>{}</div>".format(esc(pesan))
     return keluaran
+
+
+# Ikon kecil yang muncul di tab browser. Tanpa ini Chrome memakai ikon bola
+# dunia bawaannya. Dibuat sebagai SVG, bukan berkas gambar, supaya tidak ada
+# berkas biner yang perlu ikut di-commit.
+#
+# Mau menggantinya dengan foto? Taruh fotonya sebagai berkas PNG persegi di
+# tabungan/statis/favicon.png lalu nyalakan ulang servernya. Kalau berkas itu
+# ada, dia yang dipakai dan SVG di bawah ini diabaikan.
+FAVICON_SVG = (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
+    "<rect width='64' height='64' rx='14' fill='#0b5cab'/>"
+    "<g fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round' "
+    "stroke-linejoin='round' transform='translate(8 8) scale(2)'>"
+    "<path d='M20 8V6.6A1.6 1.6 0 0 0 18.4 5H5.2A2.2 2.2 0 0 0 3 7.2v9.6"
+    "A2.2 2.2 0 0 0 5.2 19h13.2a1.6 1.6 0 0 0 1.6-1.6V16'/>"
+    "<path d='M21.5 8.5h-5a3.5 3.5 0 0 0 0 7h5a.5.5 0 0 0 .5-.5v-6"
+    "a.5.5 0 0 0-.5-.5Z'/></g></svg>"
+)
+
+# Folder berkas statis. Satu-satunya isinya untuk saat ini adalah favicon
+# pengganti kalau pemiliknya mau memakai fotonya sendiri.
+FOLDER_STATIS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "statis")
+BERKAS_FAVICON_FOTO = os.path.join(FOLDER_STATIS, "favicon.png")
+
+
+def favicon_foto_ada():
+    """True bila pemiliknya menaruh foto sendiri di tabungan/statis/."""
+    return os.path.isfile(BERKAS_FAVICON_FOTO)
 
 
 LOGO_SVG = (

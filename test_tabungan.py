@@ -656,6 +656,38 @@ class TestSiapProduksi(unittest.TestCase):
     def _semua_header(self, headers, nama):
         return [v for k, v in headers if k.lower() == nama.lower()]
 
+    def test_ikon_tab_tersedia(self):
+        """Tanpa ini Chrome memakai ikon bola dunia bawaannya."""
+        status, headers, isi = panggil_wsgi(
+            self.aplikasi, jalur="/favicon.svg")
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(self._header(headers, "Content-Type"),
+                         "image/svg+xml")
+        self.assertIn("<svg", isi)
+        # Ikon tidak memuat data siapa pun, jadi boleh disimpan browser.
+        self.assertIn("max-age", self._header(headers, "Cache-Control"))
+
+    def test_halaman_menunjuk_ke_ikon(self):
+        _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertIn("rel='icon'", isi)
+        self.assertIn("/favicon.svg", isi)
+        # Hanya satu tautan ikon: menunjuk ke berkas yang tidak ada berarti
+        # satu permintaan 404 setiap halaman dibuka.
+        self.assertNotIn("/favicon.png", isi)
+
+    def test_foto_pengganti_belum_ada_maka_404(self):
+        from tabungan import tampilan
+        if tampilan.favicon_foto_ada():
+            raise unittest.SkipTest("pemiliknya sudah memasang foto sendiri")
+        status, _headers, _isi = panggil_wsgi(
+            self.aplikasi, jalur="/favicon.png")
+        self.assertTrue(status.startswith("404"))
+
+    def test_halaman_biasa_tetap_tidak_boleh_disimpan_cache(self):
+        """Jangan sampai aturan cache ikon bocor ke halaman berisi saldo."""
+        _status, headers, _isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertEqual(self._header(headers, "Cache-Control"), "no-store")
+
     def test_kolom_password_bisa_diintip(self):
         """Password 12 karakter susah diketik buta, jadi ada tombol mata."""
         _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")

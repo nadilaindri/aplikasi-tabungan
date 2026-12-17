@@ -143,6 +143,18 @@ def _alihkan(lokasi="/", cookie=None, hapus_cookie=False):
             "hapus_cookie": hapus_cookie, "lokasi": lokasi}
 
 
+def _aset(isi, tipe, umur=86400):
+    """Berkas statis seperti ikon tab: bukan HTML, dan boleh disimpan browser.
+
+    Halaman biasa dikirim dengan Cache-Control: no-store supaya saldo tidak
+    tertinggal di cache. Ikon tidak mengandung data siapa pun, jadi justru
+    sebaiknya disimpan browser daripada diminta ulang terus-menerus.
+    """
+    return {"status": 200, "html": isi, "cookie": None,
+            "hapus_cookie": False, "lokasi": None, "tipe": tipe,
+            "cache": "public, max-age={}".format(umur)}
+
+
 TEKS_STATUS = {
     200: "200 OK", 303: "303 See Other", 400: "400 Bad Request",
     401: "401 Unauthorized", 403: "403 Forbidden", 404: "404 Not Found",
@@ -196,12 +208,22 @@ class Aplikasi(object):
                 status=500,
             )
 
-        isi = (hasil["html"] or "").encode("utf-8")
+        badan = hasil["html"] or ""
+        isi = badan if isinstance(badan, bytes) else badan.encode("utf-8")
         header = [("Content-Length", str(len(isi)))] + _header_keamanan(environ)
+
+        # Aset statis menimpa Cache-Control bawaan yang no-store.
+        cache = hasil.get("cache")
+        if cache:
+            header = [(k, v) for k, v in header if k.lower() != "cache-control"]
+            header.append(("Cache-Control", cache))
+
         if hasil["lokasi"]:
             header.append(("Location", hasil["lokasi"]))
         else:
-            header.append(("Content-Type", "text/html; charset=utf-8"))
+            header.append(
+                ("Content-Type", hasil.get("tipe") or "text/html; charset=utf-8")
+            )
         if hasil["cookie"]:
             header.append(("Set-Cookie", _cookie_sesi(hasil["cookie"], environ)))
         elif hasil["hapus_cookie"]:
@@ -219,6 +241,18 @@ class Aplikasi(object):
         metode = environ.get("REQUEST_METHOD", "GET").upper()
         jalur = environ.get("PATH_INFO", "/") or "/"
 
+        if jalur == "/favicon.svg":
+            return _aset(tampilan.FAVICON_SVG, "image/svg+xml")
+        if jalur == "/favicon.png":
+            # Foto milik pemiliknya, kalau dia menaruhnya sendiri di
+            # tabungan/statis/. Tidak ada di repo, jadi biasanya 404.
+            if tampilan.favicon_foto_ada():
+                try:
+                    with open(tampilan.BERKAS_FAVICON_FOTO, "rb") as berkas:
+                        return _aset(berkas.read(), "image/png")
+                except OSError:
+                    return _html("", status=404)
+            return _html("", status=404)
         if jalur in ("/favicon.ico", "/robots.txt"):
             return _html("", status=404)
         if jalur == "/sehat":  # dipakai health check platform hosting
