@@ -18,11 +18,18 @@ from .utils import format_uang
 # --------------------------------------------------------------------------
 CSS = """
 * { box-sizing: border-box; }
+/* text-size-adjust: Chrome Android membesarkan sendiri teks pada blok yang
+   dianggapnya terlalu kecil, dan itu merusak tata letak yang sudah diatur.
+   tap-highlight: kilatan kotak hitam bawaan iOS diganti warna aplikasi. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+       -webkit-tap-highlight-color: rgba(11, 92, 171, .14); }
 body { margin: 0; color: #1b1b1f; background: #eef1f5;
        background-image: linear-gradient(180deg, #e7ecf3 0%, #eef1f5 320px);
        font: 15px/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; }
 a { color: #0b5cab; }
-.wadah { max-width: 940px; margin: 0 auto; padding: 26px 20px 60px; }
+.wadah { max-width: 940px; margin: 0 auto;
+         padding: 26px max(20px, env(safe-area-inset-right)) 60px
+                  max(20px, env(safe-area-inset-left)); }
 .judul-app { font-size: 26px; font-weight: 700; margin: 0 0 4px; }
 .judul-bagian { font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
                 color: #5f6368; font-weight: 600; margin: 0 0 10px 4px; }
@@ -106,6 +113,7 @@ th { font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: #f8f9fb; }
 td.keterangan { white-space: normal; color: #3c4043; }
+td.aksi { text-align: right; }
 td.jumlah { text-align: right; font-variant-numeric: tabular-nums;
             font-weight: 600; }
 tr.masuk td.jumlah { color: #117a3d; }
@@ -135,8 +143,15 @@ body.auth-page { background: #0a3c70;
     radial-gradient(900px 480px at 12% -10%, #1769bd 0%, rgba(23,105,189,0) 60%),
     radial-gradient(700px 420px at 100% 110%, #0f7a4b 0%, rgba(15,122,75,0) 55%),
     linear-gradient(150deg, #0b4b8a 0%, #072c52 100%); }
-body.auth-page .wadah { max-width: 880px; min-height: 100vh; display: flex;
-  align-items: center; justify-content: center; padding: 32px 20px; }
+/* 100dvh, bukan 100vh: di HP, 100vh dihitung seolah bilah alamat selalu
+   tersembunyi, sehingga halaman jadi lebih tinggi dari layar dan ikut
+   bergeser saat bilah itu muncul-hilang. 100vh ditulis dulu sebagai
+   cadangan untuk browser lama. */
+body.auth-page .wadah { max-width: 880px; min-height: 100vh;
+  min-height: 100dvh; display: flex;
+  align-items: center; justify-content: center;
+  padding: max(32px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+           max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .auth-kotak { display: flex; width: 100%; background: #fff; border-radius: 20px;
   overflow: hidden; box-shadow: 0 24px 60px rgba(4, 22, 44, .35);
   border: 1px solid rgba(255,255,255,.14); }
@@ -238,7 +253,46 @@ button.lihat-password:hover { background: #eef3fb; color: #0b5cab;
 button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   outline-offset: 1px; }
 
+/* --- Layar sentuh (HP dan tablet, Android maupun iOS) -------------------
+   Dipilih berdasarkan jenis penunjuknya, bukan lebar layar: iPad dalam
+   posisi tegak lebarnya 768px, lebih lebar dari breakpoint mana pun di
+   bawah, tapi tetap perlu perlakuan yang sama. */
+@media (pointer: coarse) {
+  /* 16px itu angka ajaib di Safari iOS: kolom isian dengan font di
+     bawahnya membuat halaman otomatis di-zoom begitu kolomnya disentuh,
+     dan tidak pernah kembali seperti semula. */
+  input[type=text], input[type=password], input[type=date], select
+    { font-size: 16px; }
+
+  /* Area sentuh minimal: 44px anjuran Apple, 48px anjuran Android. */
+  .tabs label { padding: 13px 8px; }
+  button { min-height: 44px; }
+  button.kecil { min-height: 40px; }
+  button.lihat-password { min-height: 44px; min-width: 44px; padding: 10px; }
+  .auth-form .bantuan.tengah a { display: inline-block; padding: 10px 14px; }
+  .filter a { padding: 12px 15px; }
+}
+
 @media (max-width: 540px) {
+  /* Riwayat berhenti berbentuk tabel dan jadi tumpukan kartu. Sebagai
+     tabel, lebarnya 474px di layar 375px: kolom keterangan terpotong dan
+     tombol Hapus sama sekali di luar layar sampai digeser ke samping. */
+  .tabel-bungkus { overflow-x: visible; }
+  table, tbody { display: block; width: 100%; }
+  thead { display: none; }
+  tbody tr { display: grid; grid-template-columns: 1fr auto;
+    grid-template-areas: "jenis jumlah" "ket ket" "tanggal aksi";
+    gap: 5px 10px; align-items: center;
+    padding: 14px 0; border-bottom: 1px solid #eef0f3; }
+  tbody tr:last-child { border-bottom: 0; padding-bottom: 2px; }
+  tbody tr td { display: block; border: 0; padding: 0; white-space: normal; }
+  tbody tr:hover td { background: transparent; }
+  td.jenis-sel { grid-area: jenis; }
+  td.jumlah { grid-area: jumlah; text-align: right; font-size: 16px; }
+  td.keterangan { grid-area: ket; color: #3c4043; }
+  td.tanggal { grid-area: tanggal; color: #5f6368; font-size: 13px; }
+  td.aksi { grid-area: aksi; text-align: right; }
+
   .wadah { padding: 16px 14px 44px; }
   .topbar { padding: 16px 18px; gap: 10px; flex-wrap: nowrap; }
   .topbar .merek { gap: 10px; min-width: 0; }
@@ -342,7 +396,14 @@ def kerangka(judul, isi, kelas_body=""):
     # kurung kurawal di dalamnya akan dikira penanda format dan meledak.
     return (
         "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
-        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        # viewport-fit=cover: di iPhone berponi, halaman boleh memakai
+        # seluruh layar, dan CSS yang mengatur jarak ke tepi lewat
+        # env(safe-area-inset-*). Zoom cubit sengaja tidak dimatikan.
+        "<meta name='viewport' content='width=device-width, initial-scale=1, "
+        "viewport-fit=cover'>"
+        # Mewarnai bilah alamat Chrome Android mengikuti warna aplikasi.
+        "<meta name='theme-color' content='#0b5cab'>"
+        "<meta name='color-scheme' content='light'>"
         "<title>{judul}</title>{ikon}<style>{css}</style></head>"
         "<body class='{kelas}'><div class='wadah'>{isi}</div>"
         "<script>{skrip}</script></body></html>"
@@ -357,7 +418,10 @@ def _tautan_ikon():
     berkas yang tidak ada (404) di setiap kali halaman dibuka.
     """
     if favicon_foto_ada():
-        return "<link rel='icon' type='image/png' href='/favicon.png'>"
+        # apple-touch-icon dipakai iOS kalau halamannya ditambahkan ke Layar
+        # Utama. Tanpa ini iOS memakai potongan tangkapan layar halaman.
+        return ("<link rel='icon' type='image/png' href='/favicon.png'>"
+                "<link rel='apple-touch-icon' href='/favicon.png'>")
     return "<link rel='icon' type='image/svg+xml' href='/favicon.svg'>"
 
 
@@ -493,6 +557,7 @@ def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
         "<form method='post' action='/login'>"
         "<label for='lu'>Username</label>"
         "<input id='lu' type='text' name='username' value='{u}' "
+        "autocapitalize='none' autocorrect='off' spellcheck='false' "
         "placeholder='username kamu' autocomplete='username'{fokus_login}>"
         "<label for='lp'>Password</label>"
         "<input id='lp' type='password' name='password' placeholder='&bull;&bull;&bull;"
@@ -510,9 +575,11 @@ def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
         "placeholder='Nama lengkap kamu'{fokus_daftar}>"
         "<label for='du'>Username</label>"
         "<input id='du' type='text' name='username' value='{du}' "
+        "autocapitalize='none' autocorrect='off' spellcheck='false' "
         "placeholder='misal: nadila' autocomplete='username'>"
         "<label for='de'>Email <span class='opsional'>(opsional)</span></label>"
         "<input id='de' type='text' name='email' value='{de}' "
+        "inputmode='email' autocapitalize='none' autocorrect='off' "
         "placeholder='nama@contoh.com' autocomplete='email'>"
         "<div class='dua-kolom'>"
         "<div><label for='dp'>Password</label>"
@@ -552,11 +619,11 @@ def _baris_tabel(daftar_trx, csrf):
     for b in daftar_trx:
         tanda = "+" if b["jenis"] == trx.JENIS_MASUK else "-"
         baris.append(
-            "<tr class='{jenis}'><td>{tanggal}</td>"
-            "<td><span class='badge {jenis}'>{label}</span></td>"
+            "<tr class='{jenis}'><td class='tanggal'>{tanggal}</td>"
+            "<td class='jenis-sel'><span class='badge {jenis}'>{label}</span></td>"
             "<td class='jumlah'>{tanda}{jumlah}</td>"
             "<td class='keterangan'>{ket}</td>"
-            "<td style='text-align:right'><form method='post' action='/hapus' "
+            "<td class='aksi'><form method='post' action='/hapus' "
             "onsubmit=\"return confirm('Hapus transaksi ini?')\">"
             "<input type='hidden' name='csrf' value='{csrf}'>"
             "<input type='hidden' name='id' value='{id}'>"
@@ -615,7 +682,8 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "<input type='hidden' name='csrf' value='{csrf}'>"
         "<div class='baris-form'>"
         "<div><label for='j'>Jumlah (Rp)</label>"
-        "<input id='j' type='text' name='jumlah' placeholder='50.000' autofocus></div>"
+        "<input id='j' type='text' name='jumlah' placeholder='50.000' "
+        "inputmode='decimal' autofocus></div>"
         "<div style='flex:2 1 240px'><label for='k'>Keterangan</label>"
         "<input id='k' type='text' name='keterangan'>"
         "</div>"
@@ -686,6 +754,7 @@ def halaman_lupa_password(pesan=None, galat=None, nilai=None):
         "<form method='post' action='/lupa-password'>"
         "<label for='fi'>Username atau email</label>"
         "<input id='fi' type='text' name='identitas' value='{id}' "
+        "autocapitalize='none' autocorrect='off' spellcheck='false' "
         "placeholder='username atau nama@contoh.com' autofocus>"
         "<button type='submit'>Kirim tautan reset</button>"
         "<p class='bantuan tengah'><a href='/login'>Kembali ke login</a></p>"

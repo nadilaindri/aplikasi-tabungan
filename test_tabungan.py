@@ -635,6 +635,64 @@ def panggil_wsgi(aplikasi, metode="GET", jalur="/", form=None, cookie=None,
     return tangkap["status"], tangkap["headers"], isi.decode("utf-8", "replace")
 
 
+class TestTampilanHP(unittest.TestCase):
+    """Hal-hal yang cuma jadi masalah di HP sungguhan, bukan di jendela kecil.
+
+    Yang bisa diperiksa di sini hanya yang tercetak di HTML. Hasil tata
+    letaknya sendiri diperiksa langsung di browser pada ukuran layar HP.
+    """
+
+    def setUp(self):
+        from tabungan import tampilan
+        self.tampilan = tampilan
+        self.login = tampilan.halaman_login()
+        self.dasbor = tampilan.halaman_dashboard(
+            {"nama": "Nadila", "username": "nadila", "id": 1},
+            {"saldo": 1750000, "total_masuk": 2500000, "total_keluar": 750000,
+             "jumlah_transaksi": 1},
+            [{"id": 1, "jenis": "keluar", "jumlah": 750000,
+              "keterangan": "Belanja bulanan", "tanggal": "2026-12-17"}],
+            "semua", "csrf-uji", "2026-12-17")
+
+    def test_viewport_menutupi_layar_berponi(self):
+        self.assertIn("viewport-fit=cover", self.login)
+        self.assertIn("width=device-width", self.login)
+
+    def test_zoom_cubit_tidak_dimatikan(self):
+        """Mematikan zoom menyulitkan orang yang penglihatannya terbatas."""
+        for halaman in (self.login, self.dasbor):
+            self.assertNotIn("user-scalable=no", halaman)
+            self.assertNotIn("maximum-scale", halaman)
+
+    def test_warna_bilah_alamat_android(self):
+        self.assertIn("name='theme-color'", self.login)
+
+    def test_username_tidak_diawali_huruf_besar_di_ios(self):
+        """iOS mengawali kolom teks dengan huruf besar; username jadi aneh."""
+        self.assertIn("autocapitalize='none'", self.login)
+
+    def test_kolom_jumlah_memunculkan_papan_angka(self):
+        self.assertIn("inputmode='decimal'", self.dasbor)
+
+    def test_sel_riwayat_punya_kelas_untuk_tata_letak_hp(self):
+        """Di layar sempit riwayat ditumpuk jadi kartu, bukan tabel melebar."""
+        for kelas in ("class='tanggal'", "class='jenis-sel'", "class='aksi'"):
+            self.assertIn(kelas, self.dasbor)
+
+    def test_isian_cukup_besar_supaya_ios_tidak_zoom(self):
+        css = self.tampilan.CSS
+        self.assertIn("pointer: coarse", css)
+        blok = css.split("pointer: coarse", 1)[1]
+        self.assertIn("font-size: 16px", blok.split("@media", 1)[0])
+
+    def test_tinggi_layar_pakai_dvh(self):
+        """100vh di HP dihitung seolah bilah alamat selalu tersembunyi."""
+        self.assertIn("100dvh", self.tampilan.CSS)
+
+    def test_jarak_aman_layar_berponi(self):
+        self.assertIn("env(safe-area-inset-left)", self.tampilan.CSS)
+
+
 class TestSiapProduksi(unittest.TestCase):
     """Hal-hal yang baru penting saat aplikasi dibuka ke internet."""
 
