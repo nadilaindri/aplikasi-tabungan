@@ -497,7 +497,7 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         )
 
     return kerangka(
-        "Tabungan {}".format(user["nama"]),
+        "Tabungan Bersama",
         # Satu template utuh: jangan gabung dengan '+' lalu .format(), karena
         # .format() hanya akan mengenai potongan string terakhir.
         "<div class='topbar'>"
