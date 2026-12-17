@@ -135,35 +135,53 @@ body.auth-page { background: #0a3c70;
     radial-gradient(900px 480px at 12% -10%, #1769bd 0%, rgba(23,105,189,0) 60%),
     radial-gradient(700px 420px at 100% 110%, #0f7a4b 0%, rgba(15,122,75,0) 55%),
     linear-gradient(150deg, #0b4b8a 0%, #072c52 100%); }
-body.auth-page .wadah { max-width: 940px; min-height: 100vh; display: flex;
+body.auth-page .wadah { max-width: 880px; min-height: 100vh; display: flex;
   align-items: center; justify-content: center; padding: 32px 20px; }
 .auth-kotak { display: flex; width: 100%; background: #fff; border-radius: 20px;
   overflow: hidden; box-shadow: 0 24px 60px rgba(4, 22, 44, .35);
   border: 1px solid rgba(255,255,255,.14); }
 
-.auth-brand { flex: 1 1 42%; padding: 38px 32px; color: #fff; display: flex;
-  flex-direction: column; gap: 22px;
+/* gap:0 penting. Dengan gap, sisa ruang di panel tidak terbagi rata oleh
+   margin auto di .kami, dan isinya terlihat ketarik ke atas. */
+.auth-brand { flex: 1 1 45%; padding: 36px 30px; color: #fff; display: flex;
+  flex-direction: column; gap: 0;
   background: linear-gradient(160deg, #0b5cab 0%, #09457f 48%, #06335f 100%); }
-.auth-brand .logo { display: flex; align-items: center; gap: 11px;
-  font-size: 18px; font-weight: 700; letter-spacing: .01em; }
+/* Dipusatkan supaya satu sumbu dengan blok foto di bawahnya. Rata kiri
+   membuat panelnya terasa miring karena isi lainnya di tengah. */
+.auth-brand .logo { display: flex; align-items: center; justify-content: center;
+  gap: 11px; font-size: 18px; font-weight: 700; letter-spacing: .01em; }
 .auth-brand .logo-kotak { width: 40px; height: 40px; border-radius: 11px;
   background: rgba(255,255,255,.16); display: flex; align-items: center;
   justify-content: center; }
+/* margin auto di atas dan bawah: sisa ruang panel terbagi rata, jadi blok
+   foto duduk di tengah berapa pun tinggi kolom form di sebelahnya. */
 .auth-brand .kami { margin: auto 0; display: flex; flex-direction: column;
-  align-items: center; gap: 14px; text-align: center; }
+  align-items: center; gap: 15px; text-align: center; }
+.auth-brand .bingkai-foto { position: relative; display: flex;
+  justify-content: center; width: 100%; }
+/* Cahaya lembut di belakang foto, supaya fotonya tidak terasa ditempel
+   begitu saja di atas bidang biru. */
+.auth-brand .bingkai-foto::before { content: ''; position: absolute;
+  left: 50%; top: 52%; transform: translate(-50%, -50%);
+  width: 250px; height: 250px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.22) 0%,
+    rgba(255,255,255,0) 68%); }
 /* height:auto wajib: atribut height='480' pada <img> dihitung browser
    sebagai height: 480px, dan itu mengalahkan aspect-ratio sehingga fotonya
    jadi memanjang. Atributnya tetap dipasang supaya tata letak tidak
    melompat sebelum gambarnya termuat. */
-.auth-brand .foto-kami { width: 100%; max-width: 230px; height: auto;
-  aspect-ratio: 1 / 1;
-  object-fit: cover; display: block; border-radius: 18px;
-  border: 3px solid rgba(255,255,255,.22);
-  box-shadow: 0 10px 28px rgba(0,0,0,.28); }
-.auth-brand .nama-kami { font-size: 17px; font-weight: 700;
-  letter-spacing: .01em; }
+.auth-brand .foto-kami { position: relative; width: 100%; max-width: 206px;
+  height: auto; aspect-ratio: 1 / 1;
+  object-fit: cover; display: block; border-radius: 22px;
+  border: 1px solid rgba(255,255,255,.3);
+  box-shadow: 0 16px 36px rgba(3, 18, 36, .42),
+              0 0 0 6px rgba(255,255,255,.07); }
+.auth-brand .nama-kami { font-size: 18px; font-weight: 700;
+  letter-spacing: .005em; line-height: 1.3; }
+.auth-brand .sub-kami { margin-top: 5px; font-size: 13px;
+  color: rgba(255,255,255,.62); letter-spacing: .02em; }
 
-.auth-form { flex: 1 1 58%; padding: 34px 34px 38px; }
+.auth-form { flex: 1 1 55%; padding: 34px 38px 36px; }
 .auth-form h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
 .auth-form .sub-form { margin: 0 0 20px; color: #5f6368; font-size: 14px; }
 
@@ -239,10 +257,16 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   .auth-brand { padding: 24px 24px 22px; gap: 16px; }
   /* Di layar sempit panelnya menumpuk di atas form, jadi fotonya dikecilkan
      supaya kolom login tidak terdorong jauh ke bawah layar. */
-  .auth-brand .kami { flex-direction: row; gap: 14px; text-align: left; }
-  .auth-brand .foto-kami { max-width: 64px; border-radius: 14px;
-    border-width: 2px; }
-  .auth-brand .nama-kami { font-size: 16px; }
+  .auth-brand .kami { flex-direction: row; gap: 14px; text-align: left;
+    justify-content: center; }
+  /* width:auto wajib di sini: pembungkus fotonya lebar penuh seperti di
+     layar lebar akan menghimpit nama sampai terpotong jadi dua baris. */
+  .auth-brand .bingkai-foto { width: auto; flex: 0 0 auto; }
+  .auth-brand .bingkai-foto::before { display: none; }
+  .auth-brand .foto-kami { max-width: 60px; border-radius: 14px;
+    box-shadow: 0 6px 16px rgba(3, 18, 36, .34); }
+  .auth-brand .nama-kami { font-size: 16px; white-space: nowrap; }
+  .auth-brand .sub-kami { margin-top: 2px; font-size: 12px; }
   .auth-form { padding: 26px 24px 30px; }
   .dua-kolom { flex-direction: column; gap: 0; }
   body.auth-page .wadah { padding: 18px 14px; }
@@ -413,10 +437,14 @@ def _panel_merek():
     isi_kami = ""
     if foto_panel_ada():
         isi_kami = (
+            "<div class='bingkai-foto'>"
             "<img class='foto-kami' src='/foto.png' width='480' height='480' "
-            "alt='Foto {nama}'>"
+            "alt='Foto {nama}'></div>"
         ).format(nama=esc(NAMA_PEMILIK))
-    isi_kami += "<div class='nama-kami'>{}</div>".format(esc(NAMA_PEMILIK))
+    isi_kami += (
+        "<div><div class='nama-kami'>{nama}</div>"
+        "<div class='sub-kami'>Tabungan bersama</div></div>"
+    ).format(nama=esc(NAMA_PEMILIK))
 
     return (
         "<aside class='auth-brand'>"
@@ -494,10 +522,9 @@ def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
         "<input id='dp2' type='password' name='password2' "
         "autocomplete='new-password'></div>"
         "</div>"
-        "<p class='bantuan'>Username 3-30 karakter (huruf, angka, titik, "
-        "garis bawah, strip). Password minimal {min_pw} karakter &mdash; lebih "
-        "aman memakai beberapa kata yang disambung daripada satu kata rumit. "
-        "Email dipakai kalau suatu saat kamu lupa password.</p>"
+        "<p class='bantuan'>Username 3-30 karakter. Password minimal "
+        "{min_pw} karakter &mdash; paling aman beberapa kata yang disambung. "
+        "Email dipakai kalau lupa password.</p>"
         "<button type='submit'>Daftar &amp; Login</button>"
         "</form></div>"
         "</section></div>".format(
