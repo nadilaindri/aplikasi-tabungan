@@ -667,15 +667,28 @@ class TestSiapProduksi(unittest.TestCase):
         # Ikon tidak memuat data siapa pun, jadi boleh disimpan browser.
         self.assertIn("max-age", self._header(headers, "Cache-Control"))
 
-    def test_halaman_menunjuk_ke_ikon(self):
+    def test_halaman_menunjuk_ke_tepat_satu_ikon(self):
+        """Dua tautan berarti satu di antaranya 404 tiap halaman dibuka."""
+        from tabungan import tampilan
         _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
-        self.assertIn("rel='icon'", isi)
-        self.assertIn("/favicon.svg", isi)
-        # Hanya satu tautan ikon: menunjuk ke berkas yang tidak ada berarti
-        # satu permintaan 404 setiap halaman dibuka.
-        self.assertNotIn("/favicon.png", isi)
+        tautan = re.findall(r"<link rel='icon'[^>]*>", isi)
+        self.assertEqual(len(tautan), 1, tautan)
+        diharapkan = ("/favicon.png" if tampilan.favicon_foto_ada()
+                      else "/favicon.svg")
+        self.assertIn(diharapkan, tautan[0])
 
-    def test_foto_pengganti_belum_ada_maka_404(self):
+    def test_ikon_yang_ditautkan_tidak_pernah_404(self):
+        """Berlaku baik saat pemiliknya memasang foto maupun belum."""
+        from tabungan import tampilan
+        ada_foto = tampilan.favicon_foto_ada()
+        jalur = "/favicon.png" if ada_foto else "/favicon.svg"
+        status, headers, _isi = panggil_wsgi(self.aplikasi, jalur=jalur)
+        self.assertTrue(status.startswith("200"), status)
+        self.assertEqual(self._header(headers, "Content-Type"),
+                         "image/png" if ada_foto else "image/svg+xml")
+        self.assertGreater(int(self._header(headers, "Content-Length")), 0)
+
+    def test_jalur_foto_404_saat_tidak_dipasang(self):
         from tabungan import tampilan
         if tampilan.favicon_foto_ada():
             raise unittest.SkipTest("pemiliknya sudah memasang foto sendiri")
