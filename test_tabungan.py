@@ -667,6 +667,44 @@ class TestSiapProduksi(unittest.TestCase):
         # Ikon tidak memuat data siapa pun, jadi boleh disimpan browser.
         self.assertIn("max-age", self._header(headers, "Cache-Control"))
 
+    def test_panel_kiri_sederhana(self):
+        """Panel kiri cuma nama aplikasi, foto, dan nama pemiliknya."""
+        from tabungan import tampilan
+        _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertIn("Aplikasi Tabungan", isi)
+        self.assertIn(tampilan.NAMA_PEMILIK, isi)
+        # Bahasa halaman jualan yang dulu ada di situ sudah dibuang.
+        self.assertNotIn("Kelola tabunganmu dengan rapi", isi)
+        self.assertNotIn("Saldo dihitung otomatis", isi)
+        self.assertNotIn("<ul>", isi)
+
+    def test_foto_panel_disajikan(self):
+        from tabungan import tampilan
+        if not tampilan.foto_panel_ada():
+            raise unittest.SkipTest("belum ada foto untuk panel")
+        _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertIn("/foto.png", isi)
+        status, headers, _isi = panggil_wsgi(
+            self.aplikasi, jalur="/foto.png")
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(self._header(headers, "Content-Type"), "image/png")
+
+    def test_tanpa_foto_panel_tidak_ada_gambar_rusak(self):
+        """Tanpa fotonya, panel tidak boleh menunjuk ke gambar yang 404."""
+        from tabungan import tampilan
+        if tampilan.foto_panel_ada():
+            raise unittest.SkipTest("pemiliknya sudah memasang foto panel")
+        _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertNotIn("/foto.png", isi)
+        self.assertIn(tampilan.NAMA_PEMILIK, isi)
+
+    def test_jalur_statis_tertutup(self):
+        """Jalur dari luar tidak boleh dipakai menyusun nama berkas."""
+        for jalur in ("/../wsgi.py", "/statis/../../README.md",
+                      "/favicon.png/../foto.png"):
+            status, _headers, _isi = panggil_wsgi(self.aplikasi, jalur=jalur)
+            self.assertFalse(status.startswith("200"), jalur)
+
     def test_halaman_menunjuk_ke_tepat_satu_ikon(self):
         """Dua tautan berarti satu di antaranya 404 tiap halaman dibuka."""
         from tabungan import tampilan

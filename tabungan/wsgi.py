@@ -243,16 +243,14 @@ class Aplikasi(object):
 
         if jalur == "/favicon.svg":
             return _aset(tampilan.FAVICON_SVG, "image/svg+xml")
-        if jalur == "/favicon.png":
-            # Foto milik pemiliknya, kalau dia menaruhnya sendiri di
-            # tabungan/statis/. Tidak ada di repo, jadi biasanya 404.
-            if tampilan.favicon_foto_ada():
-                try:
-                    with open(tampilan.BERKAS_FAVICON_FOTO, "rb") as berkas:
-                        return _aset(berkas.read(), "image/png")
-                except OSError:
-                    return _html("", status=404)
-            return _html("", status=404)
+        if jalur in tampilan.BERKAS_STATIS:
+            lokasi, tipe = tampilan.BERKAS_STATIS[jalur]
+            try:
+                with open(lokasi, "rb") as berkas:
+                    return _aset(berkas.read(), tipe)
+            except OSError:
+                # Wajar: berkasnya memang pilihan pemiliknya, bukan keharusan.
+                return _html("", status=404)
         if jalur in ("/favicon.ico", "/robots.txt"):
             return _html("", status=404)
         if jalur == "/sehat":  # dipakai health check platform hosting

@@ -149,17 +149,19 @@ body.auth-page .wadah { max-width: 940px; min-height: 100vh; display: flex;
 .auth-brand .logo-kotak { width: 40px; height: 40px; border-radius: 11px;
   background: rgba(255,255,255,.16); display: flex; align-items: center;
   justify-content: center; }
-.auth-brand h2 { font-size: 25px; line-height: 1.25; margin: 0;
-  font-weight: 700; letter-spacing: -.01em; color: #fff; text-transform: none; }
-.auth-brand p.tagline { margin: -10px 0 0; color: rgba(255,255,255,.76);
-  font-size: 14px; }
-.auth-brand ul { list-style: none; margin: auto 0 0; padding: 0;
-  display: flex; flex-direction: column; gap: 13px; }
-.auth-brand li { display: flex; align-items: flex-start; gap: 10px;
-  font-size: 14px; color: rgba(255,255,255,.92); }
-.auth-brand li .tik { flex: 0 0 auto; width: 20px; height: 20px;
-  border-radius: 50%; background: rgba(255,255,255,.18); color: #fff;
-  font-size: 12px; line-height: 20px; text-align: center; font-weight: 700; }
+.auth-brand .kami { margin: auto 0; display: flex; flex-direction: column;
+  align-items: center; gap: 14px; text-align: center; }
+/* height:auto wajib: atribut height='480' pada <img> dihitung browser
+   sebagai height: 480px, dan itu mengalahkan aspect-ratio sehingga fotonya
+   jadi memanjang. Atributnya tetap dipasang supaya tata letak tidak
+   melompat sebelum gambarnya termuat. */
+.auth-brand .foto-kami { width: 100%; max-width: 230px; height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover; display: block; border-radius: 18px;
+  border: 3px solid rgba(255,255,255,.22);
+  box-shadow: 0 10px 28px rgba(0,0,0,.28); }
+.auth-brand .nama-kami { font-size: 17px; font-weight: 700;
+  letter-spacing: .01em; }
 
 .auth-form { flex: 1 1 58%; padding: 34px 34px 38px; }
 .auth-form h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.01em; }
@@ -234,9 +236,13 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
 
 @media (max-width: 720px) {
   .auth-kotak { flex-direction: column; }
-  .auth-brand { padding: 26px 24px; gap: 16px; }
-  .auth-brand h2 { font-size: 21px; }
-  .auth-brand ul { display: none; }
+  .auth-brand { padding: 24px 24px 22px; gap: 16px; }
+  /* Di layar sempit panelnya menumpuk di atas form, jadi fotonya dikecilkan
+     supaya kolom login tidak terdorong jauh ke bawah layar. */
+  .auth-brand .kami { flex-direction: row; gap: 14px; text-align: left; }
+  .auth-brand .foto-kami { max-width: 64px; border-radius: 14px;
+    border-width: 2px; }
+  .auth-brand .nama-kami { font-size: 16px; }
   .auth-form { padding: 26px 24px 30px; }
   .dua-kolom { flex-direction: column; gap: 0; }
   body.auth-page .wadah { padding: 18px 14px; }
@@ -363,11 +369,25 @@ FAVICON_SVG = (
 FOLDER_STATIS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "statis")
 BERKAS_FAVICON_FOTO = os.path.join(FOLDER_STATIS, "favicon.png")
+BERKAS_FOTO_PANEL = os.path.join(FOLDER_STATIS, "foto.png")
+
+# Berkas yang boleh diminta lewat URL, dipetakan dari jalurnya. Sengaja
+# daftar tertutup, bukan "apa pun yang ada di folder statis": jalur dari
+# luar tidak pernah dipakai untuk menyusun nama berkas.
+BERKAS_STATIS = {
+    "/favicon.png": (BERKAS_FAVICON_FOTO, "image/png"),
+    "/foto.png": (BERKAS_FOTO_PANEL, "image/png"),
+}
 
 
 def favicon_foto_ada():
-    """True bila pemiliknya menaruh foto sendiri di tabungan/statis/."""
+    """True bila pemiliknya menaruh ikon fotonya di tabungan/statis/."""
     return os.path.isfile(BERKAS_FAVICON_FOTO)
+
+
+def foto_panel_ada():
+    """True bila ada foto untuk panel kiri halaman login."""
+    return os.path.isfile(BERKAS_FOTO_PANEL)
 
 
 LOGO_SVG = (
@@ -379,29 +399,32 @@ LOGO_SVG = (
     "a.5.5 0 0 0-.5-.5Z'/><path d='M16.8 12h.01'/></svg>"
 )
 
-KEUNGGULAN = (
-    "Uang masuk &amp; uang keluar tercatat rapi",
-    "Saldo dihitung otomatis, tanpa salah hitung",
-    "Password diamankan, data hanya milikmu",
-)
+# Nama yang tampil di panel kiri halaman login. Ganti di sini saja.
+NAMA_PEMILIK = "Nadila dan Dendy"
 
 
 def _panel_merek():
-    """Panel biru di sisi kiri halaman login/daftar/lupa password."""
-    keunggulan = "".join(
-        "<li><span class='tik'>&#10003;</span><span>{}</span></li>".format(teks)
-        for teks in KEUNGGULAN
-    )
+    """Panel biru di sisi kiri halaman login/daftar/lupa password.
+
+    Sengaja dibuat sederhana: nama aplikasi, foto pemiliknya, dan namanya.
+    Dulu di sini ada judul besar dan daftar keunggulan, tapi itu bahasa
+    halaman jualan — aplikasi ini cuma dipakai pemiliknya sendiri.
+    """
+    isi_kami = ""
+    if foto_panel_ada():
+        isi_kami = (
+            "<img class='foto-kami' src='/foto.png' width='480' height='480' "
+            "alt='Foto {nama}'>"
+        ).format(nama=esc(NAMA_PEMILIK))
+    isi_kami += "<div class='nama-kami'>{}</div>".format(esc(NAMA_PEMILIK))
+
     return (
         "<aside class='auth-brand'>"
         "<div class='logo'><span class='logo-kotak'>{logo}</span>"
         "Aplikasi Tabungan</div>"
-        "<h2>Kelola tabunganmu dengan rapi.</h2>"
-        "<p class='tagline'>Catat pemasukan dan pengeluaran setiap hari, "
-        "saldo selalu terbarui.</p>"
-        "<ul>{keunggulan}</ul>"
+        "<div class='kami'>{kami}</div>"
         "</aside>"
-    ).format(logo=LOGO_SVG, keunggulan=keunggulan)
+    ).format(logo=LOGO_SVG, kami=isi_kami)
 
 
 def _kerangka_auth(judul, isi_panel, pesan=None, galat=None):

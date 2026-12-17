@@ -265,7 +265,7 @@ aplikasi-tabungan/
 ├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
 ├── Buka Aplikasi Tabungan.command   # klik dua kali: server + browser
 ├── Buka Versi Desktop.command       # klik dua kali: jendela desktop
-├── test_tabungan.py     # 99 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── test_tabungan.py     # 103 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root
