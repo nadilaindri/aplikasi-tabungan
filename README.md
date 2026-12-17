@@ -15,7 +15,34 @@ Tersedia tiga antarmuka dengan logika yang sama:
 Tanpa library tambahan — hanya Python standar (tidak perlu Flask/Django). Satu-satunya
 dependensi, `gunicorn`, hanya dibutuhkan saat deploy ke production.
 
-## Menjalankan versi web
+## Cara paling gampang: klik dua kali
+
+Di dalam folder ini ada dua berkas yang bisa dibuka langsung dari Finder, tanpa
+mengetik perintah apa pun:
+
+| Berkas | Yang terjadi |
+|---|---|
+| **Buka Aplikasi Tabungan.command** | Server dinyalakan, browser terbuka sendiri ke halamannya |
+| **Buka Versi Desktop.command** | Aplikasi muncul sebagai jendela sendiri, tanpa browser |
+
+Keduanya akan membuka satu jendela Terminal. **Jendela itu adalah aplikasinya** —
+selama terbuka, aplikasinya hidup. Tutup jendela itu (atau `Ctrl+C`) untuk berhenti.
+
+Keduanya mencari sendiri Python yang cocok dan, untuk versi web, mencari port yang
+masih kosong mulai dari 8000. Jadi tetap jalan walaupun foldernya kamu pindah atau
+servernya sudah terbuka sekali.
+
+> **Kalau folder ini baru diekstrak dari zip atau diunduh,** macOS menandainya sebagai
+> berkas dari internet dan menolak membukanya ("tidak dapat dibuka karena berasal dari
+> pengembang yang tidak dikenal"). Dua cara melepasnya: klik kanan berkasnya lalu pilih
+> **Open** (sekali saja, lalu pilih Open lagi di peringatannya), atau jalankan ini
+> sekali di Terminal:
+>
+> ```bash
+> xattr -dr com.apple.quarantine ~/Documents/aplikasi-tabungan
+> ```
+
+## Menjalankan versi web lewat Terminal
 
 ```bash
 cd /Users/nadila/Downloads/aplikasi-tabungan && python3 web.py
@@ -235,7 +262,9 @@ aplikasi-tabungan/
 ├── cli.py               # entry point versi terminal
 ├── reset_password.py    # atur ulang password dari server, tanpa email
 ├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
-├── test_tabungan.py     # 88 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── Buka Aplikasi Tabungan.command   # klik dua kali: server + browser
+├── Buka Versi Desktop.command       # klik dua kali: jendela desktop
+├── test_tabungan.py     # 91 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root
