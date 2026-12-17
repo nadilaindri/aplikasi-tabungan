@@ -237,6 +237,7 @@ python3 cli.py --db /path/lain/tabungan.db
 1. **Daftar akun** — nama lengkap, username (3–30 karakter: huruf, angka, `.`, `_`, `-`),
    password minimal 12 karakter, dan email (opsional — tapi tanpa email, fitur lupa
    password tidak bisa dipakai). Setelah daftar langsung login.
+   Klik ikon mata di ujung kolom password kalau mau mengintip yang sudah diketik.
 2. **Login** — username + password. Lupa? Klik **Lupa password?** di bawah tombol Login.
 3. **Catat transaksi** — isi jumlah, keterangan, dan tanggal (kosongkan = hari ini).
    Lalu pilih **+ Uang Masuk** atau **- Uang Keluar**.
@@ -264,7 +265,7 @@ aplikasi-tabungan/
 ├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
 ├── Buka Aplikasi Tabungan.command   # klik dua kali: server + browser
 ├── Buka Versi Desktop.command       # klik dua kali: jendela desktop
-├── test_tabungan.py     # 91 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── test_tabungan.py     # 94 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root

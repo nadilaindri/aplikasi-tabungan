@@ -201,6 +201,22 @@ body.auth-page .wadah { max-width: 940px; min-height: 100vh; display: flex;
 .dua-kolom > div { flex: 1; }
 .dua-kolom label { margin-top: 14px; }
 
+/* Tombol mata untuk melihat isi kolom password. Pembungkus dan tombolnya
+   dibuat oleh JavaScript di akhir halaman, bukan ditulis di HTML: kalau
+   JavaScript mati, kolom passwordnya tetap tampil normal dan form tetap
+   bisa dikirim, cuma tanpa tombol itu. */
+.bungkus-password { position: relative; display: block; }
+.bungkus-password input[type=text],
+.bungkus-password input[type=password] { padding-right: 46px; }
+button.lihat-password {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  background: none; color: #80868b; padding: 7px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; }
+button.lihat-password:hover { background: #eef3fb; color: #0b5cab;
+  filter: none; }
+button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
+  outline-offset: 1px; }
+
 @media (max-width: 540px) {
   .wadah { padding: 16px 14px 44px; }
   .topbar { padding: 16px 18px; gap: 10px; flex-wrap: nowrap; }
@@ -231,13 +247,76 @@ def esc(nilai):
     return html.escape("" if nilai is None else str(nilai))
 
 
+# Satu-satunya JavaScript di aplikasi ini. Tugasnya menambahkan tombol mata di
+# setiap kolom password supaya isinya bisa diintip saat diketik — password 12
+# karakter susah diketik sambil buta, apalagi harus dua kali saat mendaftar.
+#
+# Sengaja tidak ditulis langsung di HTML melainkan dipasang dari sini, supaya
+# kalau JavaScript dimatikan halamannya tidak menyisakan tombol yang tidak
+# berfungsi: kolom passwordnya tetap normal dan form tetap bisa dikirim.
+#
+# Isi password tidak pernah disalin ke mana pun — yang berubah cuma atribut
+# type pada kolom yang sama, dari "password" ke "text" dan sebaliknya.
+SKRIP_LIHAT_PASSWORD = """
+(function () {
+  var MATA = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" \
+stroke="currentColor" stroke-width="2" stroke-linecap="round" \
+stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>\
+<circle cx="12" cy="12" r="3"/></svg>';
+  var MATA_CORET = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" \
+stroke="currentColor" stroke-width="2" stroke-linecap="round" \
+stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8\
+a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 \
+0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>\
+<line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+  var kolom = document.querySelectorAll('input[type=password]');
+  for (var i = 0; i < kolom.length; i++) {
+    pasang(kolom[i]);
+  }
+
+  function pasang(input) {
+    var bungkus = document.createElement('span');
+    bungkus.className = 'bungkus-password';
+    input.parentNode.insertBefore(bungkus, input);
+    bungkus.appendChild(input);
+
+    var tombol = document.createElement('button');
+    tombol.type = 'button';
+    tombol.className = 'lihat-password';
+    tombol.innerHTML = MATA;
+    tombol.title = 'Tampilkan password';
+    tombol.setAttribute('aria-label', 'Tampilkan password');
+    tombol.setAttribute('tabindex', '-1');
+
+    tombol.addEventListener('click', function () {
+      var disembunyikan = input.type === 'password';
+      input.type = disembunyikan ? 'text' : 'password';
+      tombol.innerHTML = disembunyikan ? MATA_CORET : MATA;
+      var teks = disembunyikan ? 'Sembunyikan password' : 'Tampilkan password';
+      tombol.title = teks;
+      tombol.setAttribute('aria-label', teks);
+      input.focus();
+    });
+
+    bungkus.appendChild(tombol);
+  }
+})();
+"""
+
+
 def kerangka(judul, isi, kelas_body=""):
+    # Catatan: template ini dipakai dengan .format(), jadi CSS dan skrip
+    # dikirim sebagai argumen. Kalau ditempel langsung ke dalam string,
+    # kurung kurawal di dalamnya akan dikira penanda format dan meledak.
     return (
         "<!DOCTYPE html><html lang='id'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
         "<title>{judul}</title><style>{css}</style></head>"
-        "<body class='{kelas}'><div class='wadah'>{isi}</div></body></html>"
-    ).format(judul=esc(judul), css=CSS, isi=isi, kelas=kelas_body)
+        "<body class='{kelas}'><div class='wadah'>{isi}</div>"
+        "<script>{skrip}</script></body></html>"
+    ).format(judul=esc(judul), css=CSS, isi=isi, kelas=kelas_body,
+             skrip=SKRIP_LIHAT_PASSWORD)
 
 
 def blok_pesan(pesan, galat):

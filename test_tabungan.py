@@ -656,6 +656,29 @@ class TestSiapProduksi(unittest.TestCase):
     def _semua_header(self, headers, nama):
         return [v for k, v in headers if k.lower() == nama.lower()]
 
+    def test_kolom_password_bisa_diintip(self):
+        """Password 12 karakter susah diketik buta, jadi ada tombol mata."""
+        _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/login")
+        self.assertIn("lihat-password", isi)
+        self.assertIn("bungkus-password", isi)
+        # Tombolnya dipasang dari skrip, bukan ditulis di HTML, supaya tidak
+        # menyisakan tombol mati kalau JavaScript dimatikan.
+        self.assertNotIn("<button type='button' class='lihat-password'", isi)
+
+    def test_tombol_lihat_ada_juga_di_halaman_reset(self):
+        _status, _headers, isi = panggil_wsgi(
+            self.aplikasi, jalur="/reset-password")
+        self.assertIn("lihat-password", isi)
+
+    def test_password_tidak_pernah_dikembalikan_ke_halaman(self):
+        """Yang diubah tombol mata cuma atribut type, bukan menyalin isinya."""
+        rahasia = "jangan-sampai-muncul-123"
+        _status, _headers, isi = panggil_wsgi(
+            self.aplikasi, metode="POST", jalur="/daftar",
+            form={"nama": "Uji Bocor", "username": "ujibocor",
+                  "password": rahasia, "password2": rahasia + "beda"})
+        self.assertNotIn(rahasia, isi)
+
     def test_batas_password_cukup_panjang_untuk_publik(self):
         """Halaman login terbuka ke internet, jadi 6 karakter tidak cukup."""
         self.assertGreaterEqual(PANJANG_PASSWORD_MIN, 12)
