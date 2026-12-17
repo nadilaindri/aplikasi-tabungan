@@ -133,6 +133,10 @@ class LayarDashboard(ttk.Frame):
         self.var_keterangan = tk.StringVar()
         self.var_tanggal = tk.StringVar()
         self.var_filter = tk.StringVar(value="Semua")
+        # Penabung ikut dicatat di versi desktop juga, supaya datanya sama
+        # dengan yang dicatat lewat web dan hitungan per orangnya tetap benar.
+        self.var_penabung = tk.StringVar(value=trx.PENABUNG[0])
+        self.var_orang = {nama: tk.StringVar(value="-") for nama in trx.PENABUNG}
 
         self._bangun_header()
         self._bangun_ringkasan()
@@ -147,7 +151,8 @@ class LayarDashboard(ttk.Frame):
         user = self.sesi.user
         ttk.Label(
             header,
-            text="Halo, {}".format(user["nama"]),
+            # Tanpa nama, sama seperti versi web: tabungannya milik berdua.
+            text="Halo",
             font=("Helvetica", 16, "bold"),
         ).pack(side="left")
         ttk.Label(header, text="  (@{})".format(user["username"]),
@@ -174,31 +179,46 @@ class LayarDashboard(ttk.Frame):
                   font=("Helvetica", 13, "bold")).grid(row=1, column=2, sticky="w",
                                                        padx=(40, 0))
 
+        # Satu kolom per penabung: siapa sudah mengumpulkan berapa.
+        for urutan, nama in enumerate(trx.PENABUNG):
+            ttk.Label(kotak, text=nama).grid(row=0, column=3 + urutan, sticky="w",
+                                             padx=(40, 0))
+            ttk.Label(kotak, textvariable=self.var_orang[nama],
+                      font=("Helvetica", 13, "bold")).grid(
+                row=1, column=3 + urutan, sticky="w", padx=(40, 0)
+            )
+
     def _bangun_form(self):
         kotak = ttk.LabelFrame(self, text="Catat Transaksi", padding=12)
         kotak.pack(fill="x", pady=(0, 12))
 
-        ttk.Label(kotak, text="Jumlah (Rp)").grid(row=0, column=0, sticky="w")
-        e_jumlah = ttk.Entry(kotak, textvariable=self.var_jumlah, width=16)
-        e_jumlah.grid(row=1, column=0, padx=(0, 10))
+        ttk.Label(kotak, text="Siapa").grid(row=0, column=0, sticky="w")
+        ttk.Combobox(
+            kotak, textvariable=self.var_penabung, width=10, state="readonly",
+            values=trx.PENABUNG,
+        ).grid(row=1, column=0, padx=(0, 10))
 
-        ttk.Label(kotak, text="Keterangan").grid(row=0, column=1, sticky="w")
-        ttk.Entry(kotak, textvariable=self.var_keterangan, width=34).grid(
-            row=1, column=1, padx=(0, 10)
+        ttk.Label(kotak, text="Jumlah (Rp)").grid(row=0, column=1, sticky="w")
+        e_jumlah = ttk.Entry(kotak, textvariable=self.var_jumlah, width=16)
+        e_jumlah.grid(row=1, column=1, padx=(0, 10))
+
+        ttk.Label(kotak, text="Keterangan").grid(row=0, column=2, sticky="w")
+        ttk.Entry(kotak, textvariable=self.var_keterangan, width=30).grid(
+            row=1, column=2, padx=(0, 10)
         )
 
-        ttk.Label(kotak, text="Tanggal (YYYY-MM-DD)").grid(row=0, column=2, sticky="w")
+        ttk.Label(kotak, text="Tanggal (YYYY-MM-DD)").grid(row=0, column=3, sticky="w")
         ttk.Entry(kotak, textvariable=self.var_tanggal, width=14).grid(
-            row=1, column=2, padx=(0, 10)
+            row=1, column=3, padx=(0, 10)
         )
 
         ttk.Button(kotak, text="+ Uang Masuk",
                    command=lambda: self.aksi_catat(trx.JENIS_MASUK)).grid(
-            row=1, column=3, padx=(0, 6)
+            row=1, column=4, padx=(0, 6)
         )
         ttk.Button(kotak, text="- Uang Keluar",
                    command=lambda: self.aksi_catat(trx.JENIS_KELUAR)).grid(
-            row=1, column=4
+            row=1, column=5
         )
 
         e_jumlah.bind("<Return>", lambda _e: self.aksi_catat(trx.JENIS_MASUK))
@@ -220,13 +240,14 @@ class LayarDashboard(ttk.Frame):
         ttk.Button(bar, text="Hapus transaksi terpilih",
                    command=self.aksi_hapus).pack(side="right")
 
-        kolom = ("tanggal", "jenis", "jumlah", "keterangan")
+        kolom = ("tanggal", "jenis", "oleh", "jumlah", "keterangan")
         self.tabel = ttk.Treeview(kotak, columns=kolom, show="headings", height=10)
         for nama, lebar, anchor in (
             ("tanggal", 100, "center"),
             ("jenis", 90, "center"),
+            ("oleh", 90, "center"),
             ("jumlah", 130, "e"),
-            ("keterangan", 320, "w"),
+            ("keterangan", 260, "w"),
         ):
             self.tabel.heading(nama, text=nama.capitalize())
             self.tabel.column(nama, width=lebar, anchor=anchor)
@@ -247,6 +268,9 @@ class LayarDashboard(ttk.Frame):
         self.var_saldo.set(format_uang(info["saldo"]))
         self.var_masuk.set(format_uang(info["total_masuk"]))
         self.var_keluar.set(format_uang(info["total_keluar"]))
+        for orang in info["per_penabung"]:
+            if orang["nama"] in self.var_orang:
+                self.var_orang[orang["nama"]].set(format_uang(orang["saldo"]))
 
         filter_map = {"Semua": None, "Masuk": trx.JENIS_MASUK, "Keluar": trx.JENIS_KELUAR}
         jenis = filter_map.get(self.var_filter.get())
@@ -259,6 +283,7 @@ class LayarDashboard(ttk.Frame):
                 values=(
                     baris["tanggal"],
                     baris["jenis"].capitalize(),
+                    baris["penabung"] or "-",
                     "{}{}".format(tanda, format_uang(baris["jumlah"])),
                     baris["keterangan"] or "-",
                 ),
@@ -271,6 +296,7 @@ class LayarDashboard(ttk.Frame):
             trx.tambah(
                 self.conn, user_id, jenis,
                 self.var_jumlah.get(), self.var_keterangan.get(), self.var_tanggal.get(),
+                penabung=self.var_penabung.get(),
             )
         except trx.SaldoKurangError as err:
             lanjut = messagebox.askyesno(
@@ -285,6 +311,7 @@ class LayarDashboard(ttk.Frame):
                     self.conn, user_id, jenis,
                     self.var_jumlah.get(), self.var_keterangan.get(),
                     self.var_tanggal.get(), izinkan_saldo_minus=True,
+                    penabung=self.var_penabung.get(),
                 )
             except ValidasiError as err2:
                 messagebox.showerror("Input tidak valid", str(err2), parent=self)

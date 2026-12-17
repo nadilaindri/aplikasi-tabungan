@@ -71,6 +71,10 @@ def tampilkan_ringkasan(conn, user_id):
     print("Total masuk    : {}".format(format_uang(info["total_masuk"])))
     print("Total keluar   : {}".format(format_uang(info["total_keluar"])))
     print("Jumlah transaksi: {}".format(info["jumlah_transaksi"]))
+    for orang in info["per_penabung"]:
+        print("  - {:<10}: {}  ({} transaksi)".format(
+            orang["nama"], format_uang(orang["saldo"]),
+            orang["jumlah_transaksi"]))
 
 
 def tampilkan_riwayat(conn, user_id, jenis=None):
@@ -78,21 +82,40 @@ def tampilkan_riwayat(conn, user_id, jenis=None):
     if not baris:
         print("(belum ada transaksi)")
         return
-    print("{:<5} {:<12} {:<8} {:>16}  {}".format(
-        "ID", "TANGGAL", "JENIS", "JUMLAH", "KETERANGAN"))
+    print("{:<5} {:<12} {:<8} {:<10} {:>16}  {}".format(
+        "ID", "TANGGAL", "JENIS", "OLEH", "JUMLAH", "KETERANGAN"))
     for b in baris:
         tanda = "+" if b["jenis"] == trx.JENIS_MASUK else "-"
-        print("{:<5} {:<12} {:<8} {:>16}  {}".format(
-            b["id"], b["tanggal"], b["jenis"],
+        print("{:<5} {:<12} {:<8} {:<10} {:>16}  {}".format(
+            b["id"], b["tanggal"], b["jenis"], b["penabung"] or "-",
             tanda + format_uang(b["jumlah"]), b["keterangan"] or "-"))
 
 
+def tanya_penabung():
+    """Siapa yang menabung. Enter = yang pertama di daftar."""
+    daftar = trx.PENABUNG
+    pilihan = "  ".join(
+        "{}. {}".format(nomor + 1, nama) for nomor, nama in enumerate(daftar))
+    while True:
+        jawab = tanya("Siapa ({})  [Enter = {}]: ".format(pilihan, daftar[0]))
+        if not jawab:
+            return daftar[0]
+        if jawab.isdigit() and 1 <= int(jawab) <= len(daftar):
+            return daftar[int(jawab) - 1]
+        for nama in daftar:
+            if jawab.lower() == nama.lower():
+                return nama
+        print("[GAGAL] Pilih salah satu: {}".format(", ".join(daftar)))
+
+
 def catat(conn, user_id, jenis):
+    penabung = tanya_penabung()
     jumlah = tanya("Jumlah (Rp): ")
     keterangan = tanya("Keterangan: ")
     tanggal = tanya("Tanggal YYYY-MM-DD (kosong = hari ini): ")
     try:
-        trx.tambah(conn, user_id, jenis, jumlah, keterangan, tanggal)
+        trx.tambah(conn, user_id, jenis, jumlah, keterangan, tanggal,
+                   penabung=penabung)
     except trx.SaldoKurangError as err:
         print("[PERINGATAN] {}".format(err))
         if tanya("Tetap catat walau saldo minus? (y/n): ").lower() != "y":
@@ -100,7 +123,7 @@ def catat(conn, user_id, jenis):
             return
         try:
             trx.tambah(conn, user_id, jenis, jumlah, keterangan, tanggal,
-                       izinkan_saldo_minus=True)
+                       izinkan_saldo_minus=True, penabung=penabung)
         except ValidasiError as err2:
             print("[GAGAL] {}".format(err2))
             return

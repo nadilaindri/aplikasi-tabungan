@@ -29,7 +29,11 @@ CREATE TABLE IF NOT EXISTS transaksi (
     jumlah      INTEGER NOT NULL CHECK (jumlah > 0),
     keterangan  TEXT    NOT NULL DEFAULT '',
     tanggal     TEXT    NOT NULL,
-    dibuat_pada TEXT    NOT NULL
+    dibuat_pada TEXT    NOT NULL,
+    -- Siapa yang menabung/menarik. Boleh NULL: transaksi yang dicatat sebelum
+    -- kolom ini ada tidak diketahui penabungnya, dan ditampilkan apa adanya
+    -- sebagai "Belum dicatat" (bukan ditebak jadi salah satu nama).
+    penabung    TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_transaksi_user ON transaksi(user_id, tanggal);
@@ -99,6 +103,11 @@ def _migrasi(conn):
     kolom = {baris["name"] for baris in conn.execute("PRAGMA table_info(users)")}
     if "email" not in kolom:
         conn.execute("ALTER TABLE users ADD COLUMN email TEXT")
+        conn.commit()
+
+    kolom = {baris["name"] for baris in conn.execute("PRAGMA table_info(transaksi)")}
+    if "penabung" not in kolom:
+        conn.execute("ALTER TABLE transaksi ADD COLUMN penabung TEXT")
         conn.commit()
 
 

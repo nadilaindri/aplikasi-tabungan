@@ -95,6 +95,78 @@ button.ghost:hover { background: rgba(255,255,255,.24); }
 .stat .nilai-keluar { font-size: 21px; font-weight: 700; color: #b3261e;
   margin-top: 5px; font-variant-numeric: tabular-nums; }
 
+/* ---------- Kartu per orang: siapa menabung berapa ---------- */
+.penabung { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.orang { flex: 1 1 240px; background: #fff; border: 1px solid #e6e8ec;
+  border-radius: 16px; padding: 18px 20px;
+  box-shadow: 0 2px 8px rgba(16,24,40,.05); }
+.orang .kepala { display: flex; align-items: center; gap: 10px; }
+.orang .inisial { width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: #fff; background: #0f7a4b; }
+/* Orang kedua dan seterusnya diberi warna lain supaya kartunya mudah
+   dibedakan sekilas tanpa harus membaca namanya. */
+.orang:nth-child(2) .inisial { background: #0b5cab; }
+.orang:nth-child(3) .inisial { background: #80868b; }
+.orang .nama-orang { font-size: 15px; font-weight: 600; color: #1b1b1f; }
+.orang .jumlah-orang { font-size: 24px; font-weight: 700; color: #1b1b1f;
+  margin-top: 12px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.orang .bar { height: 6px; border-radius: 999px; background: #eef0f3;
+  margin-top: 10px; overflow: hidden; }
+.orang .bar span { display: block; height: 100%; border-radius: 999px;
+  background: #0f7a4b; }
+.orang:nth-child(2) .bar span { background: #0b5cab; }
+.orang:nth-child(3) .bar span { background: #9aa0a6; }
+.orang .rinci { font-size: 12.5px; color: #5f6368; margin-top: 9px; }
+.orang .rinci .naik { color: #117a3d; font-weight: 600; }
+.orang .rinci .turun { color: #b3261e; font-weight: 600; }
+
+/* ---------- Pilihan penabung di form ---------- */
+/* Kolom ini tidak ikut melar seperti kolom isian di sebelahnya, lebarnya
+   secukupnya saja mengikuti nama yang ada. */
+.kolom-orang { flex: 0 0 auto; }
+.pilih-orang { display: flex; gap: 4px; background: #eef0f3; padding: 4px;
+  border-radius: 11px; width: fit-content; }
+/* Radionya disembunyikan dengan cara yang tetap terbaca pembaca layar dan
+   tetap bisa dicapai tombol Tab (opacity:0 sebagian alat bantu abaikan). */
+.pilih-orang input { position: absolute; width: 1px; height: 1px; margin: -1px;
+  padding: 0; border: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; }
+/* position:relative supaya radio yang disembunyikan tetap berada di dalam
+   kotak pilnya. Tanpa ini radionya mengambang di luar label dan klik yang
+   mengenai radionya langsung (bukan tulisannya) tidak memilih apa pun. */
+.pilih-orang label { margin: 0; cursor: pointer; position: relative; }
+.pilih-orang label span { display: block; padding: 7px 16px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; color: #5f6368;
+  transition: background .15s, color .15s; }
+.pilih-orang input:checked + span { background: #fff; color: #0b5cab;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .14); }
+/* Kotak fokusnya ada di input yang disembunyikan, jadi penandanya dipindah
+   ke span supaya navigasi dengan tombol Tab tetap kelihatan. */
+.pilih-orang input:focus-visible + span { outline: 2px solid #0b5cab;
+  outline-offset: 2px; }
+
+/* ---------- Riwayat per tahun ---------- */
+.tahun { border: 1px solid #e6e8ec; border-radius: 12px; margin-bottom: 10px;
+  overflow: hidden; }
+.tahun:last-child { margin-bottom: 0; }
+.tahun > summary { list-style: none; cursor: pointer; padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px; background: #f8f9fb;
+  font-size: 14px; }
+.tahun > summary::-webkit-details-marker { display: none; }
+.tahun > summary:hover { background: #eef0f3; }
+.tahun > summary .panah { flex: 0 0 auto; color: #80868b; font-size: 11px;
+  transition: transform .15s; }
+.tahun[open] > summary .panah { transform: rotate(90deg); }
+.tahun > summary .tahun-nama { font-weight: 700; color: #1b1b1f;
+  font-size: 15px; }
+.tahun > summary .tahun-info { color: #5f6368; font-size: 13px; }
+.tahun > summary .tahun-angka { margin-left: auto; font-size: 13px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tahun > summary .tahun-angka .naik { color: #117a3d; font-weight: 600; }
+.tahun > summary .tahun-angka .turun { color: #b3261e; font-weight: 600; }
+.tahun .tabel-bungkus { padding: 0 16px; }
+
 /* ---------- Lencana jenis transaksi ---------- */
 .badge { display: inline-block; padding: 3px 11px; border-radius: 999px;
   font-size: 12px; font-weight: 600; }
@@ -118,6 +190,11 @@ td.jumlah { text-align: right; font-variant-numeric: tabular-nums;
             font-weight: 600; }
 tr.masuk td.jumlah { color: #117a3d; }
 tr.keluar td.jumlah { color: #b3261e; }
+td.oleh { color: #3c4043; }
+.chip-orang { display: inline-block; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; background: #eef0f3; color: #3c4043; }
+.chip-orang.kosong { background: transparent; color: #9aa0a6; font-weight: 500;
+  padding-left: 0; }
 .filter { display: flex; gap: 6px; margin-bottom: 14px; background: #eef0f3;
           padding: 4px; border-radius: 11px; width: fit-content; }
 .filter a { padding: 6px 15px; border-radius: 8px; text-decoration: none;
@@ -130,6 +207,26 @@ button.hapus { background: transparent; color: #80868b; font-weight: 500;
                border: 1px solid #e0e2e6; }
 button.hapus:hover { background: #fce8e6; color: #b3261e;
                      border-color: #f3c2bd; }
+
+/* Tautan yang tampil seperti tombol. Dipakai untuk "Ubah" dan "Batal":
+   keduanya cuma berpindah halaman, bukan mengirim data, jadi lebih tepat
+   berupa <a> daripada <button>. */
+.tombol-tautan { display: inline-flex; align-items: center;
+  justify-content: center; text-decoration: none; border-radius: 8px;
+  padding: 10px 16px; font-size: 15px; font-weight: 600; color: #fff;
+  background: #0b5cab; white-space: nowrap; }
+.tombol-tautan:hover { filter: brightness(1.06); }
+.tombol-tautan.netral { background: #5f6368; }
+.tombol-tautan.ghost { background: rgba(255,255,255,.14); color: #fff;
+  border: 1px solid rgba(255,255,255,.34); }
+.tombol-tautan.ghost:hover { background: rgba(255,255,255,.24); filter: none; }
+.tombol-tautan.kecil { padding: 6px 12px; font-size: 13px; font-weight: 500;
+  background: transparent; color: #80868b; border: 1px solid #e0e2e6; }
+.tombol-tautan.kecil:hover { background: #eef3fb; color: #0b5cab;
+  border-color: #bcd4ee; filter: none; }
+/* Dua aksi berdampingan, tetap rapat di kanan baris. */
+td.aksi .aksi-baris { display: flex; gap: 6px; justify-content: flex-end; }
+td.aksi form { display: inline-flex; }
 .pesan { padding: 11px 14px; border-radius: 8px; margin-bottom: 16px;
          font-size: 14px; }
 .pesan.ok { background: #e6f4ea; color: #10652f; border: 1px solid #b7dfc3; }
@@ -266,11 +363,13 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
 
   /* Area sentuh minimal: 44px anjuran Apple, 48px anjuran Android. */
   .tabs label { padding: 13px 8px; }
-  button { min-height: 44px; }
-  button.kecil { min-height: 40px; }
+  button, .tombol-tautan { min-height: 44px; }
+  button.kecil, .tombol-tautan.kecil { min-height: 40px; }
   button.lihat-password { min-height: 44px; min-width: 44px; padding: 10px; }
   .auth-form .bantuan.tengah a { display: inline-block; padding: 10px 14px; }
   .filter a { padding: 12px 15px; }
+  .pilih-orang label span { padding: 12px 18px; }
+  .tahun > summary { padding: 15px 16px; }
 }
 
 @media (max-width: 540px) {
@@ -280,18 +379,29 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   .tabel-bungkus { overflow-x: visible; }
   table, tbody { display: block; width: 100%; }
   thead { display: none; }
-  tbody tr { display: grid; grid-template-columns: 1fr auto;
-    grid-template-areas: "jenis jumlah" "ket ket" "tanggal aksi";
-    gap: 5px 10px; align-items: center;
+  tbody tr { display: grid; grid-template-columns: auto 1fr auto;
+    grid-template-areas: "jenis oleh jumlah" "ket ket ket"
+                         "tanggal tanggal aksi";
+    gap: 5px 8px; align-items: center;
     padding: 14px 0; border-bottom: 1px solid #eef0f3; }
   tbody tr:last-child { border-bottom: 0; padding-bottom: 2px; }
   tbody tr td { display: block; border: 0; padding: 0; white-space: normal; }
   tbody tr:hover td { background: transparent; }
   td.jenis-sel { grid-area: jenis; }
+  td.oleh { grid-area: oleh; }
   td.jumlah { grid-area: jumlah; text-align: right; font-size: 16px; }
   td.keterangan { grid-area: ket; color: #3c4043; }
   td.tanggal { grid-area: tanggal; color: #5f6368; font-size: 13px; }
   td.aksi { grid-area: aksi; text-align: right; }
+
+  /* Rinciannya dipendekkan: di layar 375px "+Rp 2.000.000 masuk - Rp 500.000
+     keluar - 7 transaksi" jadi tiga baris sendiri. */
+  .orang { padding: 16px 18px; }
+  .orang .jumlah-orang { font-size: 22px; margin-top: 10px; }
+  .orang .rinci { font-size: 12px; }
+  .tahun .tabel-bungkus { padding: 0 14px; }
+  .tahun > summary { flex-wrap: wrap; gap: 4px 8px; }
+  .tahun > summary .tahun-angka { margin-left: auto; }
 
   .wadah { padding: 16px 14px 44px; }
   .topbar { padding: 16px 18px; gap: 10px; flex-wrap: nowrap; }
@@ -488,7 +598,9 @@ LOGO_SVG = (
 )
 
 # Nama yang tampil di panel kiri halaman login. Ganti di sini saja.
-NAMA_PEMILIK = "Nadila dan Dendy"
+# Diambil dari daftar penabung supaya namanya cukup diganti di satu tempat
+# (transaksi.PENABUNG) dan ikut berubah di panel login maupun di ringkasan.
+NAMA_PEMILIK = " dan ".join(trx.PENABUNG)
 
 
 def _panel_merek():
@@ -611,27 +723,37 @@ def halaman_login(pesan=None, galat=None, nilai=None, tab="login"):
     )
 
 
-def _baris_tabel(daftar_trx, csrf):
-    if not daftar_trx:
-        return "<p class='kosong'>Belum ada transaksi. Catat yang pertama di atas.</p>"
+def _chip_penabung(nilai):
+    """Nama penabung sebagai lencana kecil; transaksi lama ditandai '-'."""
+    nama = (nilai or "").strip()
+    if not nama:
+        return "<span class='chip-orang kosong'>-</span>"
+    return "<span class='chip-orang'>{}</span>".format(esc(nama))
 
+
+def _baris_tabel(daftar_trx, csrf):
+    """Satu tabel transaksi. Dipakai per kelompok tahun di _riwayat()."""
     baris = []
     for b in daftar_trx:
         tanda = "+" if b["jenis"] == trx.JENIS_MASUK else "-"
         baris.append(
             "<tr class='{jenis}'><td class='tanggal'>{tanggal}</td>"
             "<td class='jenis-sel'><span class='badge {jenis}'>{label}</span></td>"
+            "<td class='oleh'>{oleh}</td>"
             "<td class='jumlah'>{tanda}{jumlah}</td>"
             "<td class='keterangan'>{ket}</td>"
-            "<td class='aksi'><form method='post' action='/hapus' "
+            "<td class='aksi'><div class='aksi-baris'>"
+            "<a class='tombol-tautan kecil' href='/ubah?id={id}'>Ubah</a>"
+            "<form method='post' action='/hapus' "
             "onsubmit=\"return confirm('Hapus transaksi ini?')\">"
             "<input type='hidden' name='csrf' value='{csrf}'>"
             "<input type='hidden' name='id' value='{id}'>"
             "<button class='hapus kecil' type='submit'>Hapus</button>"
-            "</form></td></tr>".format(
+            "</form></div></td></tr>".format(
                 jenis=esc(b["jenis"]),
                 tanggal=esc(b["tanggal"]),
                 label=esc(b["jenis"].capitalize()),
+                oleh=_chip_penabung(b.get("penabung")),
                 tanda=tanda,
                 jumlah=esc(format_uang(b["jumlah"])),
                 ket=esc(b["keterangan"] or "-"),
@@ -641,8 +763,199 @@ def _baris_tabel(daftar_trx, csrf):
         )
     return (
         "<div class='tabel-bungkus'><table><thead><tr><th>Tanggal</th><th>Jenis</th>"
-        "<th style='text-align:right'>Jumlah</th><th>Keterangan</th><th></th>"
-        "</tr></thead><tbody>" + "".join(baris) + "</tbody></table></div>"
+        "<th>Oleh</th><th style='text-align:right'>Jumlah</th><th>Keterangan</th>"
+        "<th></th></tr></thead><tbody>" + "".join(baris) + "</tbody></table></div>"
+    )
+
+
+def _angka_tahun(tahun):
+    """Total masuk dan keluar di judul kelompok tahun; yang nol dilewati."""
+    bagian = []
+    if tahun["total_masuk"]:
+        bagian.append("<span class='naik'>+{}</span>".format(
+            esc(format_uang(tahun["total_masuk"]))))
+    if tahun["total_keluar"]:
+        bagian.append("<span class='turun'>-{}</span>".format(
+            esc(format_uang(tahun["total_keluar"]))))
+    return " ".join(bagian)
+
+
+def _riwayat(daftar_trx, csrf):
+    """Riwayat dikelompokkan per tahun; tahun terbaru terbuka, sisanya terlipat.
+
+    Pakai <details>/<summary> bawaan HTML, jadi melipat dan membuka kelompok
+    tidak butuh JavaScript sama sekali.
+    """
+    if not daftar_trx:
+        return "<p class='kosong'>Belum ada transaksi. Catat yang pertama di atas.</p>"
+
+    kelompok = trx.kelompok_tahun(daftar_trx)
+    bagian = []
+    for urutan, tahun in enumerate(kelompok):
+        bagian.append(
+            "<details class='tahun'{buka}><summary>"
+            "<span class='panah'>&#9654;</span>"
+            "<span class='tahun-nama'>{tahun}</span>"
+            "<span class='tahun-info'>{n} transaksi</span>"
+            "<span class='tahun-angka'>{angka}</span>"
+            "</summary>{tabel}</details>".format(
+                # Tahun terbaru saja yang langsung terbuka, supaya riwayat
+                # yang sudah bertahun-tahun tidak memanjang ke bawah.
+                buka=" open" if urutan == 0 else "",
+                tahun=esc(tahun["tahun"]),
+                n=tahun["jumlah_transaksi"],
+                angka=_angka_tahun(tahun),
+                tabel=_baris_tabel(tahun["transaksi"], csrf),
+            )
+        )
+    return "".join(bagian)
+
+
+def _pilih_jenis(jenis_aktif):
+    """Pilihan Masuk/Keluar di halaman ubah, bentuknya sama dengan pilih orang."""
+    pilihan = []
+    for kode, label in ((trx.JENIS_MASUK, "Uang masuk"),
+                        (trx.JENIS_KELUAR, "Uang keluar")):
+        pilihan.append(
+            "<label><input type='radio' name='jenis' value='{kode}'{pilih}>"
+            "<span>{label}</span></label>".format(
+                kode=esc(kode), label=esc(label),
+                pilih=" checked" if kode == jenis_aktif else "",
+            )
+        )
+    return ("<div class='pilih-orang' role='group' aria-label='Jenis transaksi'>"
+            + "".join(pilihan) + "</div>")
+
+
+def halaman_ubah(transaksi, csrf, galat=None):
+    """Form untuk mengubah satu transaksi yang sudah tercatat."""
+    pilihan_orang = []
+    for nama in trx.PENABUNG:
+        pilihan_orang.append(
+            "<label><input type='radio' name='penabung' value='{nama}'{pilih}>"
+            "<span>{nama}</span></label>".format(
+                nama=esc(nama),
+                pilih=" checked" if (transaksi.get("penabung") or "") == nama else "",
+            )
+        )
+
+    return kerangka(
+        "Ubah transaksi",
+        "<div class='topbar'><div class='merek'>"
+        "<span class='logo-kotak'>{logo}</span>"
+        "<div><div class='nama'>Ubah transaksi</div>"
+        "<div class='user'>Dicatat {tanggal_asli}</div></div></div>"
+        "<a class='tombol-tautan ghost' href='/'>Kembali</a></div>"
+        "{galat_blok}"
+        "<div class='kartu'><h2>Isi Transaksi</h2>"
+        "<form method='post' action='/ubah'>"
+        "<input type='hidden' name='csrf' value='{csrf}'>"
+        "<input type='hidden' name='id' value='{id}'>"
+        "<label>Jenis</label>{pilih_jenis}"
+        "<label style='margin-top:16px'>Siapa</label>"
+        "<div class='pilih-orang' role='group' aria-label='Penabung'>"
+        "{pilih_orang}</div>"
+        "<div class='baris-form' style='margin-top:16px'>"
+        "<div><label for='j'>Jumlah (Rp)</label>"
+        "<input id='j' type='text' name='jumlah' value='{jumlah}' "
+        "inputmode='decimal'></div>"
+        "<div style='flex:2 1 240px'><label for='k'>Keterangan</label>"
+        "<input id='k' type='text' name='keterangan' value='{ket}'></div>"
+        "<div><label for='t'>Tanggal</label>"
+        "<input id='t' type='date' name='tanggal' value='{tanggal}'></div>"
+        "</div>"
+        "<div class='tombol-aksi' style='margin-top:20px'>"
+        "<button type='submit'>Simpan perubahan</button>"
+        "<a class='tombol-tautan netral' href='/'>Batal</a>"
+        "</div></form></div>".format(
+            logo=LOGO_SVG,
+            csrf=esc(csrf),
+            id=int(transaksi["id"]),
+            galat_blok=blok_pesan(None, galat),
+            pilih_jenis=_pilih_jenis(transaksi["jenis"]),
+            pilih_orang="".join(pilihan_orang),
+            # Angkanya ditulis polos tanpa "Rp" supaya bisa langsung
+            # disunting dan tetap diterima parse_uang.
+            jumlah=esc(str(transaksi["jumlah"])),
+            ket=esc(transaksi["keterangan"] or ""),
+            tanggal=esc(transaksi["tanggal"]),
+            tanggal_asli=esc(transaksi["tanggal"]),
+        ),
+    )
+
+
+def _rinci_orang(orang):
+    """Baris kecil di bawah angka: masuk, keluar, dan banyaknya transaksi.
+
+    Bagian yang nilainya nol tidak ditulis, supaya tidak muncul "-Rp 0 keluar"
+    untuk orang yang memang belum pernah mengambil uang.
+    """
+    if not orang["jumlah_transaksi"]:
+        return "Belum ada transaksi"
+
+    bagian = ["<span class='naik'>+{}</span> masuk".format(
+        esc(format_uang(orang["total_masuk"])))]
+    if orang["total_keluar"]:
+        bagian.append("<span class='turun'>-{}</span> keluar".format(
+            esc(format_uang(orang["total_keluar"]))))
+    bagian.append("{} transaksi".format(orang["jumlah_transaksi"]))
+    return ", ".join(bagian)
+
+
+def _kartu_penabung(info):
+    """Kartu 'siapa sudah menabung berapa', satu per orang."""
+    daftar = info.get("per_penabung") or []
+    if not daftar:
+        return ""
+
+    # Panjang bar dihitung dari uang masuk terbesar, bukan dari totalnya, biar
+    # orang yang paling banyak menabung barnya penuh dan sisanya relatif padanya.
+    terbesar = max([o["total_masuk"] for o in daftar] + [0])
+
+    kartu = []
+    for orang in daftar:
+        lebar = int(round(100.0 * orang["total_masuk"] / terbesar)) if terbesar else 0
+        kartu.append(
+            "<div class='orang'>"
+            "<div class='kepala'><span class='inisial'>{inisial}</span>"
+            "<span class='nama-orang'>{nama}</span></div>"
+            "<div class='jumlah-orang'>{saldo}</div>"
+            "<div class='bar'><span style='width:{lebar}%'></span></div>"
+            "<div class='rinci'>{rinci}</div>"
+            "</div>".format(
+                inisial=esc(orang["nama"][:1].upper()),
+                nama=esc(orang["nama"]),
+                saldo=esc(format_uang(orang["saldo"])),
+                lebar=lebar,
+                rinci=_rinci_orang(orang),
+            )
+        )
+    return (
+        "<h2 class='judul-bagian'>Siapa Menabung Berapa</h2>"
+        "<div class='penabung'>" + "".join(kartu) + "</div>"
+    )
+
+
+def _pilih_penabung():
+    """Tombol pilihan penabung di form catat transaksi."""
+    pilihan = []
+    for urutan, nama in enumerate(trx.PENABUNG):
+        pilihan.append(
+            "<label><input type='radio' name='penabung' value='{nama}'{pilih}>"
+            "<span>{nama}</span></label>".format(
+                nama=esc(nama),
+                # Satu pilihan selalu tercentang supaya tidak ada transaksi
+                # yang penabungnya kosong karena lupa dipilih. Yang terpilih
+                # kelihatan jelas di layar, jadi tinggal ditukar kalau salah.
+                pilih=" checked" if urutan == 0 else "",
+            )
+        )
+    # Tanpa label teks: nama-namanya sendiri sudah menjelaskan pilihannya.
+    # aria-label dipasang supaya pembaca layar tetap tahu ini kelompok apa.
+    return (
+        "<div class='kolom-orang'>"
+        "<div class='pilih-orang' role='group' aria-label='Penabung'>"
+        + "".join(pilihan) + "</div></div>"
     )
 
 
@@ -661,7 +974,9 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         # .format() hanya akan mengenai potongan string terakhir.
         "<div class='topbar'>"
         "<div class='merek'><span class='logo-kotak'>{logo}</span>"
-        "<div><div class='nama'>Halo, {nama}</div>"
+        # Tanpa nama: tabungannya milik berdua, jadi sapaannya tidak
+        # menyebut salah satu orang saja.
+        "<div><div class='nama'>Halo</div>"
         "<div class='user'>@{username}</div></div></div>"
         "<form method='post' action='/logout'>"
         "<input type='hidden' name='csrf' value='{csrf}'>"
@@ -677,10 +992,12 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "<div class='stat'><div class='label'>Total uang keluar</div>"
         "<div class='nilai-keluar'>{keluar}</div></div>"
         "</div>"
+        "{kartu_orang}"
         "<div class='kartu'><h2>Catat Transaksi</h2>"
         "<form method='post' action='/transaksi'>"
         "<input type='hidden' name='csrf' value='{csrf}'>"
         "<div class='baris-form'>"
+        "{pilih_orang}"
         "<div><label for='j'>Jumlah (Rp)</label>"
         "<input id='j' type='text' name='jumlah' placeholder='50.000' "
         "inputmode='decimal' autofocus></div>"
@@ -698,7 +1015,6 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "<div class='kartu'><h2>Riwayat Transaksi</h2>"
         "<div class='filter'>{filter}</div>{tabel}</div>".format(
             logo=LOGO_SVG,
-            nama=esc(user["nama"]),
             username=esc(user["username"]),
             csrf=esc(csrf),
             pesan_blok=blok_pesan(pesan, galat),
@@ -708,35 +1024,51 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
             n=info["jumlah_transaksi"],
             hari_ini=esc(hari_ini),
             filter="".join(tombol_filter),
-            tabel=_baris_tabel(daftar_trx, csrf),
+            kartu_orang=_kartu_penabung(info),
+            pilih_orang=_pilih_penabung(),
+            tabel=_riwayat(daftar_trx, csrf),
         ),
     )
 
 
-def halaman_konfirmasi_minus(pesan_galat, data, csrf):
+def halaman_konfirmasi_minus(pesan_galat, data, csrf, aksi="/transaksi"):
+    """Konfirmasi sebelum saldo dibiarkan minus.
+
+    Dipakai dua kali: saat mencatat transaksi baru (aksi /transaksi) dan saat
+    mengubah transaksi lama (aksi /ubah, dengan id transaksinya ikut dibawa).
+    """
+    # Isian yang sudah diketik dibawa apa adanya lewat kolom tersembunyi,
+    # supaya kalau dilanjutkan tidak perlu mengetik ulang.
+    tersembunyi = []
+    for nama in ("id", "jenis", "jumlah", "keterangan", "tanggal", "penabung"):
+        nilai = data.get(nama)
+        if nilai:
+            tersembunyi.append(
+                "<input type='hidden' name='{n}' value='{v}'>".format(
+                    n=esc(nama), v=esc(nilai))
+            )
+
+    lanjut = "Ya, tetap simpan" if aksi == "/ubah" else "Ya, tetap catat"
     return kerangka(
         "Saldo tidak cukup",
         "<h1 class='judul-app'>Saldo tidak cukup</h1>"
         "<div class='kartu'>"
         "<div class='pesan galat'>{pesan}</div>"
-        "<p>Tetap catat transaksi ini? Saldo tabungan akan menjadi minus.</p>"
+        "<p>Tetap lanjutkan? Saldo tabungan akan menjadi minus.</p>"
         "<div style='display:flex; gap:10px'>"
-        "<form method='post' action='/transaksi'>"
+        "<form method='post' action='{aksi}'>"
         "<input type='hidden' name='csrf' value='{csrf}'>"
-        "<input type='hidden' name='jenis' value='keluar'>"
-        "<input type='hidden' name='jumlah' value='{jumlah}'>"
-        "<input type='hidden' name='keterangan' value='{ket}'>"
-        "<input type='hidden' name='tanggal' value='{tanggal}'>"
+        "{tersembunyi}"
         "<input type='hidden' name='paksa' value='1'>"
-        "<button class='keluar' type='submit'>Ya, tetap catat</button></form>"
+        "<button class='keluar' type='submit'>{lanjut}</button></form>"
         "<form method='get' action='/'>"
         "<button class='netral' type='submit'>Batal</button></form>"
         "</div></div>".format(
             pesan=esc(pesan_galat),
             csrf=esc(csrf),
-            jumlah=esc(data.get("jumlah")),
-            ket=esc(data.get("keterangan")),
-            tanggal=esc(data.get("tanggal")),
+            aksi=esc(aksi),
+            lanjut=esc(lanjut),
+            tersembunyi="".join(tersembunyi),
         ),
     )
 

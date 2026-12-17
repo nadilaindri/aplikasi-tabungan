@@ -291,6 +291,20 @@ class Aplikasi(object):
                 return _html(_halaman_token_tidak_sah(), status=400)
             return _html(tampilan.halaman_reset_password(token))
 
+        if jalur == "/ubah":
+            if not sesi:
+                return _html(tampilan.halaman_login(), status=401)
+            kueri = parse_qs(environ.get("QUERY_STRING", ""))
+            id_teks = (kueri.get("id") or [""])[0].strip()
+            data = None
+            if id_teks.isdigit():
+                data = trx.ambil(conn, sesi["user"]["id"], int(id_teks))
+            if data is None:
+                sesi_db.simpan_pesan(conn, token,
+                                     galat="Transaksi tidak ditemukan.")
+                return _alihkan("/")
+            return _html(tampilan.halaman_ubah(data, sesi["csrf"]))
+
         if jalur != "/":
             return _html(
                 tampilan.kerangka(
@@ -364,6 +378,8 @@ class Aplikasi(object):
             )
         if jalur == "/transaksi":
             return self._post_transaksi(conn, token, sesi, form)
+        if jalur == "/ubah":
+            return self._post_ubah(conn, token, sesi, form)
         if jalur == "/hapus":
             return self._post_hapus(conn, token, sesi, form)
 
@@ -516,6 +532,7 @@ class Aplikasi(object):
                 conn, sesi["user"]["id"], jenis,
                 form.get("jumlah"), form.get("keterangan"), form.get("tanggal"),
                 izinkan_saldo_minus=(form.get("paksa") == "1"),
+                penabung=form.get("penabung"),
             )
         except trx.SaldoKurangError as err:
             return _html(
@@ -528,6 +545,47 @@ class Aplikasi(object):
         label = "Uang masuk" if jenis == trx.JENIS_MASUK else "Uang keluar"
         sesi_db.simpan_pesan(conn, token,
                              pesan="{} berhasil dicatat.".format(label))
+        return _alihkan("/")
+
+    def _post_ubah(self, conn, token, sesi, form):
+        id_teks = (form.get("id") or "").strip()
+        if not id_teks.isdigit():
+            sesi_db.simpan_pesan(conn, token, galat="ID transaksi tidak valid.")
+            return _alihkan("/")
+        transaksi_id = int(id_teks)
+
+        jenis = form.get("jenis")
+        if jenis not in (trx.JENIS_MASUK, trx.JENIS_KELUAR):
+            sesi_db.simpan_pesan(conn, token,
+                                 galat="Jenis transaksi tidak dikenal.")
+            return _alihkan("/")
+
+        try:
+            berhasil = trx.ubah(
+                conn, sesi["user"]["id"], transaksi_id, jenis=jenis,
+                jumlah=form.get("jumlah"), keterangan=form.get("keterangan"),
+                tanggal=form.get("tanggal"), penabung=form.get("penabung"),
+                izinkan_saldo_minus=(form.get("paksa") == "1"),
+            )
+        except trx.SaldoKurangError as err:
+            return _html(tampilan.halaman_konfirmasi_minus(
+                str(err), form, sesi["csrf"], aksi="/ubah"))
+        except ValidasiError as err:
+            # Kembali ke formnya lengkap dengan isian lama, bukan dibuang ke
+            # halaman utama: yang salah tinggal dibetulkan di tempat.
+            data = trx.ambil(conn, sesi["user"]["id"], transaksi_id)
+            if data is None:
+                sesi_db.simpan_pesan(conn, token, galat=str(err))
+                return _alihkan("/")
+            return _html(
+                tampilan.halaman_ubah(data, sesi["csrf"], galat=str(err)),
+                status=400,
+            )
+
+        if berhasil:
+            sesi_db.simpan_pesan(conn, token, pesan="Transaksi diperbarui.")
+        else:
+            sesi_db.simpan_pesan(conn, token, galat="Transaksi tidak ditemukan.")
         return _alihkan("/")
 
     def _post_hapus(self, conn, token, sesi, form):

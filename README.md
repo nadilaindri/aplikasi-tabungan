@@ -1,7 +1,8 @@
 # Aplikasi Tabungan (Python)
 
-Aplikasi pencatat tabungan pribadi: **login**, **logout**, **uang masuk**, dan **uang keluar**,
-lengkap dengan **lupa password**. Data disimpan di SQLite, password di-hash
+Aplikasi pencatat tabungan bersama: **login**, **logout**, **uang masuk**, dan **uang keluar**,
+lengkap dengan **lupa password**. Tiap transaksi mencatat **siapa yang menabung**, jadi
+kelihatan masing-masing orang sudah mengumpulkan berapa. Data disimpan di SQLite, password di-hash
 (PBKDF2-HMAC-SHA256 + salt), dan setiap pengguna hanya melihat transaksinya sendiri.
 
 Tersedia tiga antarmuka dengan logika yang sama:
@@ -98,6 +99,7 @@ Browser --https--> reverse proxy / platform hosting --http--> gunicorn --> SQLit
 | `TABUNGAN_COOKIE_SECURE` | `auto` | `auto` = flag `Secure` menyala saat https. Isi `1` untuk memaksa |
 | `TABUNGAN_UMUR_SESI` | `1209600` | Umur sesi login dalam detik (14 hari) |
 | `TABUNGAN_PANJANG_PASSWORD` | `12` | Panjang minimal password saat daftar/ganti password |
+| `TABUNGAN_PENABUNG` | `Nadila,Dendy` | Nama orang yang menabung, dipisah koma. Dipakai di pilihan form dan hitungan per orang |
 | `TABUNGAN_BATAS_GAGAL` | `8` | Jumlah login gagal sebelum ditahan |
 | `TABUNGAN_JENDELA_GAGAL` | `900` | Lama jendela penahanan, dalam detik |
 | `TABUNGAN_BASE_URL` | dari permintaan | Alamat publik aplikasi, untuk tautan di email |
@@ -239,12 +241,20 @@ python3 cli.py --db /path/lain/tabungan.db
    password tidak bisa dipakai). Setelah daftar langsung login.
    Klik ikon mata di ujung kolom password kalau mau mengintip yang sudah diketik.
 2. **Login** — username + password. Lupa? Klik **Lupa password?** di bawah tombol Login.
-3. **Catat transaksi** — isi jumlah, keterangan, dan tanggal (kosongkan = hari ini).
-   Lalu pilih **+ Uang Masuk** atau **- Uang Keluar**.
-4. **Riwayat** — daftar transaksi terbaru di atas, bisa difilter masuk/keluar,
-   dan baris terpilih bisa dihapus.
-5. **Logout** — sesi dikosongkan; transaksi tidak bisa dicatat sebelum login lagi.
-6. **Lupa password** — masukkan username atau email, lalu buka tautan yang dikirim ke
+3. **Catat transaksi** — pilih dulu **siapa** yang menabung (Nadila / Dendy), lalu isi
+   jumlah, keterangan, dan tanggal (kosongkan = hari ini). Terakhir pilih
+   **+ Uang Masuk** atau **- Uang Keluar**.
+4. **Siapa menabung berapa** — di atas form ada satu kartu per orang: sudah terkumpul
+   berapa, dari berapa kali transaksi. Batang warnanya membandingkan jumlah setoran
+   keduanya.
+5. **Riwayat** — dikelompokkan per tahun, tahun terbaru terbuka dan tahun lama terlipat
+   (klik judul tahunnya untuk membuka). Bisa difilter masuk/keluar, dan tiap baris
+   punya tombol **Ubah** dan **Hapus**.
+6. **Ubah transaksi** — tombol **Ubah** membuka halaman tersendiri: jenis, penabung,
+   jumlah, keterangan, dan tanggal semuanya bisa dibetulkan. Kalau perubahannya membuat
+   saldo jadi minus, aplikasi bertanya dulu.
+7. **Logout** — sesi dikosongkan; transaksi tidak bisa dicatat sebelum login lagi.
+8. **Lupa password** — masukkan username atau email, lalu buka tautan yang dikirim ke
    email. Tautannya berlaku 1 jam dan hanya bisa dipakai sekali. Setelah password
    diganti, semua sesi di semua perangkat ikut diputus.
 
@@ -265,7 +275,7 @@ aplikasi-tabungan/
 ├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
 ├── Buka Aplikasi Tabungan.command   # klik dua kali: server + browser
 ├── Buka Versi Desktop.command       # klik dua kali: jendela desktop
-├── test_tabungan.py     # 112 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── test_tabungan.py     # 147 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root
@@ -277,7 +287,7 @@ aplikasi-tabungan/
 │   ├── sesi.py          # sesi login disimpan di database (hash token)
 │   ├── reset.py         # token lupa password: sekali pakai, ada masa berlaku
 │   ├── surel.py         # pengiriman email lewat SMTP + fallback ke log
-│   ├── transaksi.py     # uang masuk/keluar, saldo, ringkasan, hapus
+│   ├── transaksi.py     # uang masuk/keluar, saldo, ringkasan per orang, ubah, hapus
 │   ├── utils.py         # parsing & format rupiah, validasi tanggal
 │   ├── gui.py           # layar login & dashboard (tkinter)
 │   ├── tampilan.py      # perakit HTML + CSS halaman web
@@ -296,7 +306,7 @@ bisa diuji sendiri-sendiri.
 cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabungan -v
 ```
 
-86 test:
+147 test:
 
 - **Logika** — validasi input uang/tanggal, hash password, username ganda, login salah,
   login–logout, saldo masuk/keluar, tolak saldo kurang, filter & hapus riwayat,
@@ -313,9 +323,16 @@ cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabunga
   baru; token sekali pakai, token kedaluwarsa, token karangan, password baru tidak sama
   atau terlalu pendek, sesi lama diputus, username tak dikenal tidak membocorkan apa pun,
   akun tanpa email, batas permintaan, dan penguncian login yang ikut dibersihkan.
+- **Penabung** — nama tersimpan apa adanya walau huruf besar-kecilnya beda, nama di luar
+  daftar ditolak, transaksi lama yang kosong tidak ditebak jadi salah satu nama, total
+  per orang, dan hitungan yang tidak tercampur antar akun.
+- **Ubah transaksi** — semua isinya bisa diganti, yang tidak diisi tidak berubah,
+  perubahan yang bikin saldo minus ditolak (termasuk saat uang masuk dikecilkan),
+  transaksi milik akun lain tidak bisa disentuh, dan CSRF salah ditolak.
+- **Riwayat per tahun** — pengelompokan, urutan tahun, dan total tiap tahun.
 - **Email & migrasi** — validasi dan perapian email, email ganda, cari akun lewat
-  username/email, ganti password, dan database versi lama yang otomatis ditambahi
-  kolom `email`.
+  username/email, ganti password, dan database versi lama berisi data yang otomatis
+  ditambahi kolom `email` dan `penabung` tanpa kehilangan transaksinya.
 - **GUI** — smoke test layar login → dashboard → logout (dilewati otomatis bila Tk tidak
   bisa membuka jendela).
 
@@ -323,14 +340,17 @@ cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabunga
 
 ```sql
 users           (id, username UNIQUE, nama, password_hash, salt, dibuat_pada, email UNIQUE)
-transaksi       (id, user_id, jenis['masuk'|'keluar'], jumlah>0, keterangan, tanggal, dibuat_pada)
+transaksi       (id, user_id, jenis['masuk'|'keluar'], jumlah>0, keterangan, tanggal, dibuat_pada, penabung)
 sesi            (token_hash PK, user_id, csrf, pesan, galat, dibuat_pada, kedaluwarsa)
 percobaan_login (id, kunci, waktu)
 reset_password  (token_hash PK, user_id, dibuat_pada, kedaluwarsa, dipakai_pada)
 ```
 
-Database lama dari versi sebelumnya otomatis ditambahi kolom `email` saat pertama dibuka,
-jadi data yang sudah ada tidak perlu dibuat ulang.
+Database lama dari versi sebelumnya otomatis ditambahi kolom `email` dan `penabung` saat
+pertama dibuka, jadi data yang sudah ada tidak perlu dibuat ulang. Transaksi yang dicatat
+sebelum kolom `penabung` ada bernilai kosong dan ditampilkan sebagai "-" — tidak ditebak
+jadi salah satu nama. Nama penabungnya diatur di `transaksi.PENABUNG`, atau lewat
+variabel lingkungan `TABUNGAN_PENABUNG` (misal `TABUNGAN_PENABUNG="Ani,Budi"`).
 
 Uang disimpan sebagai **integer rupiah** (bukan float) supaya tidak ada selisih pembulatan.
 

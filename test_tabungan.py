@@ -189,6 +189,203 @@ class TestTransaksi(BasisTest):
         self.assertEqual(trx.saldo(self.conn, self.uid), 500000)
 
 
+class TestPenabung(BasisTest):
+    """Pencatatan 'siapa yang menabung' dan hitungan per orang."""
+
+    def setUp(self):
+        BasisTest.setUp(self)
+        self.user = self.sesi.daftar_lalu_masuk("nadila", "rahasia123456", "Nadila")
+        self.uid = self.user["id"]
+        self.n, self.d = trx.PENABUNG[0], trx.PENABUNG[1]
+
+    def test_penabung_tersimpan(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Setoran",
+                               penabung=self.d)
+        self.assertEqual(trx.ambil(self.conn, self.uid, tid)["penabung"], self.d)
+
+    def test_huruf_besar_kecil_bebas(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Setoran",
+                               penabung=self.d.lower())
+        # Disimpan dengan ejaan resminya, bukan apa adanya dari form.
+        self.assertEqual(trx.ambil(self.conn, self.uid, tid)["penabung"], self.d)
+
+    def test_nama_asing_ditolak(self):
+        with self.assertRaises(ValidasiError):
+            trx.tambah_masuk(self.conn, self.uid, 100000, "Tes",
+                             penabung="Orang Lain")
+        self.assertEqual(trx.ringkasan(self.conn, self.uid)["jumlah_transaksi"], 0)
+
+    def test_tanpa_penabung_tetap_boleh(self):
+        """Versi lama aplikasi tidak mencatat ini; datanya tidak boleh hilang."""
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Lama")
+        self.assertIsNone(trx.ambil(self.conn, self.uid, tid)["penabung"])
+
+    def test_ringkasan_per_orang(self):
+        trx.tambah_masuk(self.conn, self.uid, 300000, "Setoran", penabung=self.n)
+        trx.tambah_masuk(self.conn, self.uid, 500000, "Setoran", penabung=self.d)
+        trx.tambah_keluar(self.conn, self.uid, 100000, "Tarik", penabung=self.d)
+
+        per_orang = {o["nama"]: o for o in trx.ringkasan(self.conn, self.uid)["per_penabung"]}
+        self.assertEqual(per_orang[self.n]["total_masuk"], 300000)
+        self.assertEqual(per_orang[self.n]["saldo"], 300000)
+        self.assertEqual(per_orang[self.d]["total_masuk"], 500000)
+        self.assertEqual(per_orang[self.d]["total_keluar"], 100000)
+        self.assertEqual(per_orang[self.d]["saldo"], 400000)
+        self.assertEqual(per_orang[self.d]["jumlah_transaksi"], 2)
+
+    def test_semua_nama_muncul_walau_belum_menabung(self):
+        hasil = trx.ringkasan_penabung(self.conn, self.uid)
+        self.assertEqual([o["nama"] for o in hasil], list(trx.PENABUNG))
+        self.assertTrue(all(o["saldo"] == 0 for o in hasil))
+
+    def test_transaksi_lama_masuk_kelompok_belum_dicatat(self):
+        trx.tambah_masuk(self.conn, self.uid, 100000, "Lama")
+        hasil = trx.ringkasan_penabung(self.conn, self.uid)
+        kosong = [o for o in hasil if o["nama"] == trx.PENABUNG_KOSONG]
+        self.assertEqual(len(kosong), 1)
+        self.assertEqual(kosong[0]["total_masuk"], 100000)
+        # Tidak dibebankan ke salah satu nama sebagai tebakan.
+        self.assertTrue(all(o["saldo"] == 0 for o in hasil if o["nama"] in trx.PENABUNG))
+
+    def test_belum_dicatat_hilang_kalau_tidak_ada(self):
+        trx.tambah_masuk(self.conn, self.uid, 100000, "Baru", penabung=self.n)
+        nama = [o["nama"] for o in trx.ringkasan_penabung(self.conn, self.uid)]
+        self.assertNotIn(trx.PENABUNG_KOSONG, nama)
+
+    def test_filter_daftar_per_orang(self):
+        trx.tambah_masuk(self.conn, self.uid, 100000, "Punya Nadila", penabung=self.n)
+        trx.tambah_masuk(self.conn, self.uid, 200000, "Punya Dendy", penabung=self.d)
+        hasil = trx.daftar(self.conn, self.uid, penabung=self.d)
+        self.assertEqual([b["keterangan"] for b in hasil], ["Punya Dendy"])
+
+    def test_total_per_orang_dijumlah_benar_antar_pengguna(self):
+        """Hitungan per orang tidak boleh ikut menghitung akun lain."""
+        trx.tambah_masuk(self.conn, self.uid, 100000, "Punya akun ini",
+                         penabung=self.n)
+        self.sesi.keluar()
+        user2 = self.sesi.daftar_lalu_masuk("budi", "rahasia123456", "Budi")
+        trx.tambah_masuk(self.conn, user2["id"], 999000, "Punya Budi",
+                         penabung=self.n)
+
+        per_orang = {o["nama"]: o for o in trx.ringkasan_penabung(self.conn, self.uid)}
+        self.assertEqual(per_orang[self.n]["total_masuk"], 100000)
+
+
+class TestUbahTransaksi(BasisTest):
+    """Mengubah transaksi yang sudah tercatat."""
+
+    def setUp(self):
+        BasisTest.setUp(self)
+        self.user = self.sesi.daftar_lalu_masuk("nadila", "rahasia123456", "Nadila")
+        self.uid = self.user["id"]
+
+    def test_ubah_semua_isinya(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Salah ketik",
+                               "2026-12-01", penabung=trx.PENABUNG[0])
+        self.assertTrue(trx.ubah(
+            self.conn, self.uid, tid, jumlah="250.000", keterangan="Sudah benar",
+            tanggal="2026-12-05", penabung=trx.PENABUNG[1]))
+
+        baru = trx.ambil(self.conn, self.uid, tid)
+        self.assertEqual(baru["jumlah"], 250000)
+        self.assertEqual(baru["keterangan"], "Sudah benar")
+        self.assertEqual(baru["tanggal"], "2026-12-05")
+        self.assertEqual(baru["penabung"], trx.PENABUNG[1])
+        self.assertEqual(trx.saldo(self.conn, self.uid), 250000)
+
+    def test_yang_tidak_diisi_tidak_berubah(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Tetap",
+                               "2026-12-01", penabung=trx.PENABUNG[0])
+        trx.ubah(self.conn, self.uid, tid, jumlah="150000")
+        baru = trx.ambil(self.conn, self.uid, tid)
+        self.assertEqual(baru["jumlah"], 150000)
+        self.assertEqual(baru["keterangan"], "Tetap")
+        self.assertEqual(baru["tanggal"], "2026-12-01")
+        self.assertEqual(baru["penabung"], trx.PENABUNG[0])
+
+    def test_ubah_jenis_transaksi(self):
+        trx.tambah_masuk(self.conn, self.uid, 500000, "Setoran")
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Harusnya keluar")
+        trx.ubah(self.conn, self.uid, tid, jenis=trx.JENIS_KELUAR)
+        self.assertEqual(trx.saldo(self.conn, self.uid), 400000)
+
+    def test_ubah_yang_bikin_saldo_minus_ditolak(self):
+        trx.tambah_masuk(self.conn, self.uid, 100000, "Setoran")
+        tid = trx.tambah_keluar(self.conn, self.uid, 50000, "Tarik")
+        with self.assertRaises(trx.SaldoKurangError):
+            trx.ubah(self.conn, self.uid, tid, jumlah="900000")
+        # Nilainya tidak ikut berubah saat ditolak.
+        self.assertEqual(trx.ambil(self.conn, self.uid, tid)["jumlah"], 50000)
+
+    def test_mengecilkan_uang_masuk_juga_dicek(self):
+        """Saldo bisa minus bukan cuma karena uang keluar dinaikkan."""
+        tid = trx.tambah_masuk(self.conn, self.uid, 500000, "Setoran")
+        trx.tambah_keluar(self.conn, self.uid, 400000, "Tarik")
+        with self.assertRaises(trx.SaldoKurangError):
+            trx.ubah(self.conn, self.uid, tid, jumlah="100000")
+
+    def test_minus_boleh_kalau_memang_diizinkan(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Setoran")
+        trx.ubah(self.conn, self.uid, tid, jenis=trx.JENIS_KELUAR,
+                 izinkan_saldo_minus=True)
+        self.assertEqual(trx.saldo(self.conn, self.uid), -100000)
+
+    def test_isian_tidak_valid_ditolak(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 100000, "Setoran")
+        for buruk in ("abc", "0", "-5000"):
+            with self.assertRaises(ValidasiError):
+                trx.ubah(self.conn, self.uid, tid, jumlah=buruk)
+        self.assertEqual(trx.ambil(self.conn, self.uid, tid)["jumlah"], 100000)
+
+    def test_tidak_bisa_mengubah_milik_orang_lain(self):
+        tid = trx.tambah_masuk(self.conn, self.uid, 500000, "Punya Nadila")
+        self.sesi.keluar()
+        user2 = self.sesi.daftar_lalu_masuk("budi", "rahasia123456", "Budi")
+
+        self.assertFalse(trx.ubah(self.conn, user2["id"], tid, jumlah="1"))
+        self.assertEqual(trx.ambil(self.conn, self.uid, tid)["jumlah"], 500000)
+
+    def test_transaksi_tidak_ada(self):
+        self.assertFalse(trx.ubah(self.conn, self.uid, 9999, jumlah="1000"))
+
+
+class TestKelompokTahun(unittest.TestCase):
+    """Riwayat dipecah per tahun supaya tidak memanjang terus ke bawah."""
+
+    def baris(self, tanggal, jenis="masuk", jumlah=100000):
+        return {"id": 1, "jenis": jenis, "jumlah": jumlah,
+                "keterangan": "", "tanggal": tanggal}
+
+    def test_kosong(self):
+        self.assertEqual(trx.kelompok_tahun([]), [])
+
+    def test_dikelompokkan_dan_tahun_baru_di_depan(self):
+        hasil = trx.kelompok_tahun([
+            self.baris("2027-01-05"), self.baris("2026-12-17"),
+            self.baris("2026-01-02"),
+        ])
+        self.assertEqual([k["tahun"] for k in hasil], ["2027", "2026"])
+        self.assertEqual([k["jumlah_transaksi"] for k in hasil], [1, 2])
+
+    def test_total_per_tahun(self):
+        hasil = trx.kelompok_tahun([
+            self.baris("2026-12-17", "masuk", 500000),
+            self.baris("2026-12-01", "keluar", 200000),
+        ])
+        self.assertEqual(hasil[0]["total_masuk"], 500000)
+        self.assertEqual(hasil[0]["total_keluar"], 200000)
+        self.assertEqual(hasil[0]["saldo"], 300000)
+
+    def test_urutan_dalam_tahun_tidak_diubah(self):
+        hasil = trx.kelompok_tahun([
+            self.baris("2026-12-17"), self.baris("2026-03-01"),
+        ])
+        self.assertEqual(
+            [b["tanggal"] for b in hasil[0]["transaksi"]],
+            ["2026-12-17", "2026-03-01"],
+        )
+
+
 class TestGUIDibangun(unittest.TestCase):
     """Smoke test: layar GUI bisa dibangun tanpa error (jendela disembunyikan)."""
 
@@ -294,6 +491,14 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(status, 200, isi[:300])
         return klien
 
+    def id_transaksi_pertama(self, klien):
+        """ID transaksi teratas di riwayat. Database tes dipakai bersama
+        semua tes di kelas ini, jadi ID-nya tidak bisa ditebak."""
+        import re
+        cocok = re.search(r"/ubah\?id=(\d+)", klien.get("/")[1])
+        self.assertIsNotNone(cocok, "tidak ada tombol Ubah di riwayat")
+        return cocok.group(1)
+
     # --- login / logout ---------------------------------------------------
     def test_tanpa_login_tampil_form_login(self):
         klien = KlienWeb(self.port)
@@ -307,7 +512,7 @@ class TestWeb(unittest.TestCase):
         klien = self.klien_login("web_daftar", nama="Nadila Komara")
         status, isi = klien.get("/")
         self.assertEqual(status, 200)
-        self.assertIn("Halo, Nadila Komara", isi)
+        self.assertIn("Halo", isi)
         self.assertIn("@web_daftar", isi)
         self.assertIn("Ringkasan Tabungan", isi)
         self.assertTrue(klien.punya_cookie_sesi())
@@ -372,6 +577,126 @@ class TestWeb(unittest.TestCase):
         self.assertIn("Rp 1.250.000", isi)  # saldo
         self.assertIn("Gaji Desember", isi)
         self.assertIn("Belanja bulanan", isi)
+
+    def test_catat_dengan_penabung(self):
+        from tabungan import transaksi as t
+        klien = self.klien_login("web_penabung")
+        csrf = klien.csrf()
+
+        status, isi = klien.post("/transaksi", {
+            "csrf": csrf, "jenis": "masuk", "jumlah": "400.000",
+            "keterangan": "Setoran bulanan", "tanggal": "2026-12-01",
+            "penabung": t.PENABUNG[1],
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("Siapa Menabung Berapa", isi)
+        # Namanya muncul sebagai lencana di baris riwayatnya.
+        self.assertIn("<span class='chip-orang'>{}</span>".format(t.PENABUNG[1]), isi)
+        # Formnya selalu punya satu pilihan tercentang, jadi tidak ada
+        # transaksi yang penabungnya kosong karena lupa dipilih.
+        self.assertIn("value='{}' checked".format(t.PENABUNG[0]), isi)
+
+    def test_penabung_tidak_dikenal_ditolak(self):
+        klien = self.klien_login("web_penabung_asing")
+        status, isi = klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Tes", "tanggal": "2026-12-01",
+            "penabung": "Orang Asing",
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("Penabung harus salah satu dari", isi)
+        self.assertNotIn("berhasil dicatat", isi)
+
+    def test_ubah_transaksi_lewat_web(self):
+        from tabungan import transaksi as t
+        klien = self.klien_login("web_ubah")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100.000",
+            "keterangan": "Salah ketik", "tanggal": "2026-12-01",
+            "penabung": t.PENABUNG[0],
+        })
+
+        # Tombol Ubah ada di barisnya, dan halamannya bisa dibuka.
+        tid = self.id_transaksi_pertama(klien)
+        status, isi = klien.get("/ubah?id=" + tid)
+        self.assertEqual(status, 200)
+        self.assertIn("value='100000'", isi)
+        self.assertIn("Salah ketik", isi)
+
+        status, isi = klien.post("/ubah", {
+            "csrf": klien.csrf(), "id": tid, "jenis": "masuk",
+            "jumlah": "175.000", "keterangan": "Sudah dibetulkan",
+            "tanggal": "2026-12-02", "penabung": t.PENABUNG[1],
+        })
+        self.assertEqual(status, 200)
+        self.assertIn("Transaksi diperbarui.", isi)
+        self.assertIn("Sudah dibetulkan", isi)
+        self.assertIn("Rp 175.000", isi)
+        self.assertNotIn("Salah ketik", isi)
+
+    def test_ubah_transaksi_milik_orang_lain_ditolak(self):
+        pemilik = self.klien_login("web_ubah_pemilik")
+        pemilik.post("/transaksi", {
+            "csrf": pemilik.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Rahasia pemilik", "tanggal": "2026-12-01",
+        })
+        id_trx = self.id_transaksi_pertama(pemilik)
+
+        penyusup = self.klien_login("web_ubah_penyusup")
+        status, isi = penyusup.get("/ubah?id=" + id_trx)
+        self.assertEqual(status, 200)  # dialihkan ke halaman utama
+        self.assertNotIn("Rahasia pemilik", isi)
+
+        status, isi = penyusup.post("/ubah", {
+            "csrf": penyusup.csrf(), "id": id_trx, "jenis": "keluar",
+            "jumlah": "1", "keterangan": "Diubah penyusup",
+            "tanggal": "2026-12-01",
+        })
+        self.assertIn("Transaksi tidak ditemukan.", isi)
+        self.assertIn("Rahasia pemilik", pemilik.get("/")[1])
+
+    def test_ubah_tanpa_csrf_ditolak(self):
+        klien = self.klien_login("web_ubah_csrf")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Asli", "tanggal": "2026-12-01",
+        })
+        status, isi = klien.post("/ubah", {
+            "csrf": "palsu", "id": "1", "jenis": "masuk", "jumlah": "999",
+            "keterangan": "Dibajak", "tanggal": "2026-12-01",
+        })
+        self.assertEqual(status, 403)
+        self.assertIn("Asli", klien.get("/")[1])
+
+    def test_ubah_isian_salah_kembali_ke_form(self):
+        klien = self.klien_login("web_ubah_salah")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Asli", "tanggal": "2026-12-01",
+        })
+        status, isi = klien.post("/ubah", {
+            "csrf": klien.csrf(), "id": self.id_transaksi_pertama(klien),
+            "jenis": "masuk", "jumlah": "bukan angka", "keterangan": "Asli",
+            "tanggal": "2026-12-01",
+        })
+        self.assertEqual(status, 400)
+        self.assertIn("action='/ubah'", isi)  # masih di halaman ubah
+
+    def test_riwayat_dipisah_per_tahun(self):
+        klien = self.klien_login("web_tahun")
+        for tanggal in ("2026-12-01", "2027-01-05"):
+            status, _ = klien.post("/transaksi", {
+                "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+                "keterangan": "Setoran " + tanggal, "tanggal": tanggal,
+            })
+            self.assertEqual(status, 200)
+
+        _, isi = klien.get("/")
+        self.assertIn("<span class='tahun-nama'>2027</span>", isi)
+        self.assertIn("<span class='tahun-nama'>2026</span>", isi)
+        # Tahun terbaru terbuka, tahun lama terlipat.
+        self.assertIn("<details class='tahun' open>", isi)
+        self.assertIn("<details class='tahun'>", isi)
 
     def test_jumlah_tidak_valid_tampil_pesan_galat(self):
         klien = self.klien_login("web_invalid")
@@ -473,7 +798,7 @@ class TestWeb(unittest.TestCase):
 
         b = self.klien_login("web_user_b", nama="User B")
         _, isi = b.get("/")
-        self.assertIn("Halo, User B", isi)
+        self.assertIn("@web_user_b", isi)
         self.assertNotIn("Rahasia A", isi)
         self.assertIn("Belum ada transaksi", isi)
 
@@ -595,7 +920,7 @@ class TestWeb(unittest.TestCase):
         status, _header, isi = panggil_wsgi(
             aplikasi_baru, jalur="/", cookie=cookie)
         self.assertTrue(status.startswith("200"))
-        self.assertIn("Halo, Tetap Masuk", isi)
+        self.assertIn("@web_restart", isi)
 
 
 def panggil_wsgi(aplikasi, metode="GET", jalur="/", form=None, cookie=None,
@@ -635,6 +960,39 @@ def panggil_wsgi(aplikasi, metode="GET", jalur="/", form=None, cookie=None,
     return tangkap["status"], tangkap["headers"], isi.decode("utf-8", "replace")
 
 
+class TestTampilanDasbor(unittest.TestCase):
+    """Angka di dasbor ditulis seperlunya saja."""
+
+    def dasbor(self, per_penabung, daftar_trx):
+        from tabungan import tampilan
+        return tampilan.halaman_dashboard(
+            {"nama": "Nadila", "username": "nadila", "id": 1},
+            {"saldo": 0, "total_masuk": 0, "total_keluar": 0,
+             "jumlah_transaksi": len(daftar_trx),
+             "per_penabung": per_penabung},
+            daftar_trx, "semua", "csrf-uji", "2026-12-17")
+
+    def test_nol_tidak_ditulis_sebagai_rp_nol(self):
+        """"-Rp 0 keluar" cuma bikin ramai untuk yang belum pernah menarik."""
+        isi = self.dasbor(
+            [{"nama": "Nadila", "total_masuk": 500000, "total_keluar": 0,
+              "saldo": 500000, "jumlah_transaksi": 1}],
+            [{"id": 1, "jenis": "masuk", "jumlah": 500000, "penabung": "Nadila",
+              "keterangan": "Setoran", "tanggal": "2026-12-01"}])
+        blok = isi.split("class='penabung'", 1)[1].split("</div><div class='kartu'", 1)[0]
+        self.assertNotIn("Rp 0", blok)
+        self.assertIn("masuk, 1 transaksi", blok)
+        # Judul kelompok tahunnya juga tidak menulis "-Rp 0".
+        judul = isi.split("class='tahun-angka'", 1)[1].split("</summary>", 1)[0]
+        self.assertNotIn("Rp 0", judul)
+
+    def test_yang_belum_menabung_ditulis_apa_adanya(self):
+        isi = self.dasbor(
+            [{"nama": "Dendy", "total_masuk": 0, "total_keluar": 0,
+              "saldo": 0, "jumlah_transaksi": 0}], [])
+        self.assertIn("Belum ada transaksi", isi)
+
+
 class TestTampilanHP(unittest.TestCase):
     """Hal-hal yang cuma jadi masalah di HP sungguhan, bukan di jendela kecil.
 
@@ -649,8 +1007,14 @@ class TestTampilanHP(unittest.TestCase):
         self.dasbor = tampilan.halaman_dashboard(
             {"nama": "Nadila", "username": "nadila", "id": 1},
             {"saldo": 1750000, "total_masuk": 2500000, "total_keluar": 750000,
-             "jumlah_transaksi": 1},
-            [{"id": 1, "jenis": "keluar", "jumlah": 750000,
+             "jumlah_transaksi": 1,
+             "per_penabung": [
+                 {"nama": "Nadila", "total_masuk": 2500000, "total_keluar": 750000,
+                  "saldo": 1750000, "jumlah_transaksi": 1},
+                 {"nama": "Dendy", "total_masuk": 0, "total_keluar": 0,
+                  "saldo": 0, "jumlah_transaksi": 0},
+             ]},
+            [{"id": 1, "jenis": "keluar", "jumlah": 750000, "penabung": "Nadila",
               "keterangan": "Belanja bulanan", "tanggal": "2026-12-17"}],
             "semua", "csrf-uji", "2026-12-17")
 
@@ -676,8 +1040,22 @@ class TestTampilanHP(unittest.TestCase):
 
     def test_sel_riwayat_punya_kelas_untuk_tata_letak_hp(self):
         """Di layar sempit riwayat ditumpuk jadi kartu, bukan tabel melebar."""
-        for kelas in ("class='tanggal'", "class='jenis-sel'", "class='aksi'"):
+        for kelas in ("class='tanggal'", "class='jenis-sel'", "class='aksi'",
+                      "class='oleh'"):
             self.assertIn(kelas, self.dasbor)
+
+    def test_kolom_oleh_ikut_tata_letak_kartu_di_hp(self):
+        """Kolom baru harus punya tempatnya sendiri di tata letak kartu."""
+        blok = self.tampilan.CSS.split("max-width: 540px", 1)[1]
+        blok = blok.split("@media", 1)[0]
+        self.assertIn("td.oleh { grid-area: oleh; }", blok)
+        self.assertIn('"jenis oleh jumlah"', blok)
+
+    def test_pilihan_penabung_dan_kelompok_tahun_cukup_besar_disentuh(self):
+        blok = self.tampilan.CSS.split("pointer: coarse", 1)[1]
+        blok = blok.split("@media", 1)[0]
+        self.assertIn(".pilih-orang label span", blok)
+        self.assertIn(".tahun > summary", blok)
 
     def test_isian_cukup_besar_supaya_ios_tidak_zoom(self):
         css = self.tampilan.CSS
@@ -1091,7 +1469,7 @@ class TestLupaPassword(unittest.TestCase):
         # Sesi lama masih jalan
         status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/",
                                              cookie=kue)
-        self.assertIn("Halo, Si Pelupa", isi)
+        self.assertIn("@pelupa", isi)
 
         self.minta_tautan()
         panggil_wsgi(self.aplikasi, metode="POST", jalur="/reset-password",
@@ -1102,7 +1480,7 @@ class TestLupaPassword(unittest.TestCase):
         # Setelah reset, cookie lama tidak berlaku lagi
         _status, _headers, isi = panggil_wsgi(self.aplikasi, jalur="/",
                                               cookie=kue)
-        self.assertNotIn("Halo, Si Pelupa", isi)
+        self.assertNotIn("@pelupa", isi)
         self.assertIn("name='password'", isi)
 
     def test_username_tidak_dikenal_tidak_membocorkan_apa_pun(self):
@@ -1344,6 +1722,58 @@ class TestDatabaseDeploy(unittest.TestCase):
         conn = connect(jalur)
         try:
             self.assertTrue(os.path.isfile(jalur))
+        finally:
+            conn.close()
+
+    def test_database_versi_lama_ikut_dimigrasi(self):
+        """Database yang sudah berisi data tidak boleh rusak atau hilang.
+
+        Dibuat ulang dengan skema sebelum ada kolom penabung, lalu dibuka
+        dengan kode sekarang — persis seperti yang terjadi di laptop pemakai.
+        """
+        import sqlite3
+
+        jalur = os.path.join(self.tmpdir, "lama.db")
+        lama = sqlite3.connect(jalur)
+        lama.executescript(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " username TEXT NOT NULL UNIQUE COLLATE NOCASE, nama TEXT NOT NULL,"
+            " password_hash TEXT NOT NULL, salt TEXT NOT NULL,"
+            " dibuat_pada TEXT NOT NULL);"
+            "CREATE TABLE transaksi (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " user_id INTEGER NOT NULL, jenis TEXT NOT NULL, jumlah INTEGER NOT NULL,"
+            " keterangan TEXT NOT NULL DEFAULT '', tanggal TEXT NOT NULL,"
+            " dibuat_pada TEXT NOT NULL);"
+        )
+        lama.execute(
+            "INSERT INTO users (id, username, nama, password_hash, salt, dibuat_pada)"
+            " VALUES (1, 'nadila', 'Nadila', 'x', 'y', '2026-01-01 00:00:00')"
+        )
+        lama.execute(
+            "INSERT INTO transaksi (user_id, jenis, jumlah, keterangan, tanggal,"
+            " dibuat_pada) VALUES (1, 'masuk', 250000, 'Setoran lama', '2026-11-01',"
+            " '2026-11-01 00:00:00')"
+        )
+        lama.commit()
+        lama.close()
+
+        conn = connect(jalur)
+        try:
+            kolom = {b["name"] for b in conn.execute("PRAGMA table_info(transaksi)")}
+            self.assertIn("penabung", kolom)
+            self.assertIn("email", {b["name"] for b in conn.execute(
+                "PRAGMA table_info(users)")})
+
+            baris = trx.daftar(conn, 1)
+            self.assertEqual(len(baris), 1)
+            self.assertEqual(baris[0]["keterangan"], "Setoran lama")
+            self.assertIsNone(baris[0]["penabung"])
+            self.assertEqual(trx.saldo(conn, 1), 250000)
+
+            # Transaksi baru tetap bisa dicatat lengkap dengan penabungnya.
+            trx.tambah_masuk(conn, 1, 50000, "Setoran baru",
+                             penabung=trx.PENABUNG[0])
+            self.assertEqual(trx.saldo(conn, 1), 300000)
         finally:
             conn.close()
 
