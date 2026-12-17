@@ -525,7 +525,7 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "<div><label for='j'>Jumlah (Rp)</label>"
         "<input id='j' type='text' name='jumlah' placeholder='50.000' autofocus></div>"
         "<div style='flex:2 1 240px'><label for='k'>Keterangan</label>"
-        "<input id='k' type='text' name='keterangan' placeholder='Gaji, belanja, ...'>"
+        "<input id='k' type='text' name='keterangan'>"
         "</div>"
         "<div><label for='t'>Tanggal</label>"
         "<input id='t' type='date' name='tanggal' value='{hari_ini}'></div>"
