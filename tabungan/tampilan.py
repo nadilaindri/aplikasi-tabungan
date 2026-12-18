@@ -59,21 +59,46 @@ button.keluar { background: linear-gradient(180deg, #c9342b 0%, #b3261e 100%);
                 box-shadow: 0 2px 6px rgba(179, 38, 30, .26); }
 button.netral { background: #5f6368; }
 button.kecil { padding: 6px 12px; font-size: 13px; font-weight: 500; }
-/* ---------- Header dashboard ---------- */
-.topbar { display: flex; align-items: center; justify-content: space-between;
-  gap: 14px; flex-wrap: wrap; margin-bottom: 18px; padding: 20px 24px;
+/* ---------- Navbar halaman setelah login ---------- */
+.navbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 18px; padding: 14px 20px;
   border-radius: 16px; color: #fff;
   background: linear-gradient(135deg, #0b5cab 0%, #09457f 55%, #06335f 100%);
   box-shadow: 0 10px 28px rgba(9, 56, 105, .26); }
-.topbar .merek { display: flex; align-items: center; gap: 13px; }
-.topbar .logo-kotak { width: 42px; height: 42px; border-radius: 12px;
+.navbar .merek { display: flex; align-items: center; gap: 13px; }
+.navbar .logo-kotak { width: 42px; height: 42px; border-radius: 12px;
   background: rgba(255,255,255,.17); display: flex; align-items: center;
   justify-content: center; flex: 0 0 auto; }
-.topbar .nama { font-size: 20px; font-weight: 700; line-height: 1.25; }
-.topbar .user { color: rgba(255,255,255,.72); font-size: 13px; }
+.navbar .nama { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.navbar .user { color: rgba(255,255,255,.72); font-size: 13px; }
+/* Tautan antar bagian. margin-left auto pada .menu mendorong menu dan tombol
+   logout ke kanan, jadi tidak perlu pembungkus tambahan. */
+.navbar .menu { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap;
+  background: rgba(255,255,255,.12); padding: 4px; border-radius: 11px; }
+.navbar .menu a { text-decoration: none; color: rgba(255,255,255,.82);
+  font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 8px;
+  white-space: nowrap; transition: background .15s, color .15s; }
+.navbar .menu a:hover { background: rgba(255,255,255,.16); color: #fff; }
+.navbar .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.navbar form { margin: 0; }
 button.ghost { background: rgba(255,255,255,.14); color: #fff;
   border: 1px solid rgba(255,255,255,.34); }
 button.ghost:hover { background: rgba(255,255,255,.24); }
+
+/* Judul bagian yang dituju tautan navbar. Tanpa scroll-margin, judulnya
+   tersembunyi di balik navbar yang menempel saat tautannya diklik. */
+.bagian { scroll-margin-top: 92px; }
+html { scroll-behavior: smooth; }
+/* Hormati setelan "kurangi gerakan" di macOS/iOS/Android. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+/* Navbar ikut turun saat halaman digulir, jadi menunya selalu terjangkau
+   walau riwayatnya sudah panjang. Hanya di layar lebar: di HP navbarnya
+   dua baris, dan kalau ikut menempel layarnya habis terlalu banyak. */
+@media (min-width: 721px) {
+  .navbar { position: sticky; top: 14px; z-index: 20; }
+}
 
 /* ---------- Kartu ringkasan ---------- */
 .ringkasan { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -373,6 +398,7 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   button.lihat-password { min-height: 44px; min-width: 44px; padding: 10px; }
   .auth-form .bantuan.tengah a { display: inline-block; padding: 10px 14px; }
   .filter a { padding: 12px 15px; }
+  .navbar .menu a { padding: 12px 14px; }
   .pilih-orang label span { padding: 12px 18px; }
   .tahun > summary { padding: 15px 16px; }
 }
@@ -409,12 +435,21 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   .tahun > summary .tahun-angka { margin-left: auto; }
 
   .wadah { padding: 16px 14px 44px; }
-  .topbar { padding: 16px 18px; gap: 10px; flex-wrap: nowrap; }
-  .topbar .merek { gap: 10px; min-width: 0; }
-  .topbar .logo-kotak { width: 36px; height: 36px; border-radius: 10px; }
-  .topbar .nama { font-size: 16px; }
-  .topbar .user { font-size: 12px; }
-  .topbar button.ghost { padding: 8px 12px; font-size: 13px; }
+  .navbar { padding: 14px 16px; gap: 10px; }
+  .navbar .merek { gap: 10px; min-width: 0; }
+  .navbar .logo-kotak { width: 36px; height: 36px; border-radius: 10px; }
+  .navbar .nama { font-size: 16px; }
+  .navbar .user { font-size: 12px; }
+  .navbar button.ghost { padding: 8px 12px; font-size: 13px; }
+  /* Menunya turun ke baris sendiri selebar navbar: tiga tautan berjejer
+     dengan logo dan tombol logout tidak muat di layar 375px. */
+  .navbar .menu { order: 3; width: 100%; margin-left: 0;
+    justify-content: space-between; flex-wrap: nowrap; }
+  /* Pendorong ke kanan pindah ke tombol logout, karena menunya sudah
+     tidak lagi berada di baris yang sama. */
+  .navbar form { margin-left: auto; }
+  .navbar .menu a { padding: 12px 10px; font-size: 13px; }
+  .bagian { scroll-margin-top: 14px; }
   .kartu { padding: 18px; }
   .kartu-saldo { padding: 18px 20px; }
   .kartu-saldo .saldo { font-size: 28px; }
@@ -821,6 +856,40 @@ def _riwayat(daftar_trx, csrf, tersaring=False):
     return "".join(bagian)
 
 
+def navbar(username, csrf, di_dasbor=True):
+    """Bilah atas untuk halaman yang sudah login.
+
+    Tautannya menuju bagian-bagian di halaman utama. Di halaman lain (misal
+    halaman ubah) tautannya diberi awalan "/" supaya tetap kembali ke dasbor
+    dulu, jadi satu navbar ini cukup untuk semua halaman setelah login.
+    """
+    awalan = "" if di_dasbor else "/"
+    tautan = []
+    for sasaran, label in (("ringkasan", "Ringkasan"), ("catat", "Catat"),
+                           ("riwayat", "Riwayat")):
+        tautan.append("<a href='{}#{}'>{}</a>".format(awalan, sasaran,
+                                                      esc(label)))
+
+    return (
+        "<nav class='navbar' aria-label='Menu utama'>"
+        "<div class='merek'><span class='logo-kotak'>{logo}</span>"
+        # Tanpa nama: tabungannya milik berdua, jadi sapaannya tidak
+        # menyebut salah satu orang saja.
+        "<div><div class='nama'>Halo</div>"
+        "<div class='user'>@{username}</div></div></div>"
+        "<div class='menu'>{tautan}</div>"
+        "<form method='post' action='/logout'>"
+        "<input type='hidden' name='csrf' value='{csrf}'>"
+        "<button class='ghost' type='submit'>Logout</button></form>"
+        "</nav>"
+    ).format(
+        logo=LOGO_SVG,
+        username=esc(username),
+        tautan="".join(tautan),
+        csrf=esc(csrf),
+    )
+
+
 def _pilih_jenis(jenis_aktif):
     """Pilihan Masuk/Keluar di halaman ubah, bentuknya sama dengan pilih orang."""
     pilihan = []
@@ -837,7 +906,7 @@ def _pilih_jenis(jenis_aktif):
             + "".join(pilihan) + "</div>")
 
 
-def halaman_ubah(transaksi, csrf, galat=None):
+def halaman_ubah(user, transaksi, csrf, galat=None):
     """Form untuk mengubah satu transaksi yang sudah tercatat."""
     pilihan_orang = []
     for nama in trx.PENABUNG:
@@ -851,11 +920,9 @@ def halaman_ubah(transaksi, csrf, galat=None):
 
     return kerangka(
         "Ubah transaksi",
-        "<div class='topbar'><div class='merek'>"
-        "<span class='logo-kotak'>{logo}</span>"
-        "<div><div class='nama'>Ubah transaksi</div>"
-        "<div class='user'>Dicatat {tanggal_asli}</div></div></div>"
-        "<a class='tombol-tautan ghost' href='/'>Kembali</a></div>"
+        "{navbar}"
+        "<h1 class='judul-app'>Ubah transaksi</h1>"
+        "<p class='sub'>Transaksi yang dicatat {tanggal_asli}</p>"
         "{galat_blok}"
         "<div class='kartu'><h2>Isi Transaksi</h2>"
         "<form method='post' action='/ubah'>"
@@ -878,7 +945,7 @@ def halaman_ubah(transaksi, csrf, galat=None):
         "<button type='submit'>Simpan perubahan</button>"
         "<a class='tombol-tautan netral' href='/'>Batal</a>"
         "</div></form></div>".format(
-            logo=LOGO_SVG,
+            navbar=navbar(user["username"], csrf, di_dasbor=False),
             csrf=esc(csrf),
             id=int(transaksi["id"]),
             galat_blok=blok_pesan(None, galat),
@@ -1015,17 +1082,9 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "Tabungan Bersama",
         # Satu template utuh: jangan gabung dengan '+' lalu .format(), karena
         # .format() hanya akan mengenai potongan string terakhir.
-        "<div class='topbar'>"
-        "<div class='merek'><span class='logo-kotak'>{logo}</span>"
-        # Tanpa nama: tabungannya milik berdua, jadi sapaannya tidak
-        # menyebut salah satu orang saja.
-        "<div><div class='nama'>Halo</div>"
-        "<div class='user'>@{username}</div></div></div>"
-        "<form method='post' action='/logout'>"
-        "<input type='hidden' name='csrf' value='{csrf}'>"
-        "<button class='ghost' type='submit'>Logout</button></form></div>"
+        "{navbar}"
         "{pesan_blok}"
-        "<h2 class='judul-bagian'>Ringkasan Tabungan</h2>"
+        "<h2 class='judul-bagian bagian' id='ringkasan'>Ringkasan Tabungan</h2>"
         "<div class='ringkasan'>"
         "<div class='kartu-saldo'><div class='label'>Saldo</div>"
         "<div class='saldo'>{saldo}</div>"
@@ -1036,7 +1095,7 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "<div class='nilai-keluar'>{keluar}</div></div>"
         "</div>"
         "{kartu_orang}"
-        "<div class='kartu'><h2>Catat Transaksi</h2>"
+        "<div class='kartu bagian' id='catat'><h2>Catat Transaksi</h2>"
         "<form method='post' action='/transaksi'>"
         "<input type='hidden' name='csrf' value='{csrf}'>"
         "<div class='baris-form'>"
@@ -1055,10 +1114,9 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "<button class='keluar' type='submit' name='jenis' value='keluar'>"
         "- Uang Keluar</button></div>"
         "</div></form></div>"
-        "<div class='kartu'><h2>Riwayat Transaksi</h2>"
+        "<div class='kartu bagian' id='riwayat'><h2>Riwayat Transaksi</h2>"
         "{saringan}{tabel}</div>".format(
-            logo=LOGO_SVG,
-            username=esc(user["username"]),
+            navbar=navbar(user["username"], csrf),
             csrf=esc(csrf),
             pesan_blok=blok_pesan(pesan, galat),
             saldo=esc(format_uang(info["saldo"])),

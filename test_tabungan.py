@@ -682,6 +682,34 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("action='/ubah'", isi)  # masih di halaman ubah
 
+    def test_navbar_muncul_setelah_login(self):
+        klien = self.klien_login("web_navbar")
+        _, isi = klien.get("/")
+        self.assertIn("<nav class='navbar'", isi)
+        for sasaran in ("#ringkasan", "#catat", "#riwayat"):
+            self.assertIn("href='{}'".format(sasaran), isi)
+        # Tiap tautan punya bagian yang dituju, bukan jangkar yang menggantung.
+        for id_bagian in ("id='ringkasan'", "id='catat'", "id='riwayat'"):
+            self.assertIn(id_bagian, isi)
+        self.assertIn("Logout", isi)
+
+    def test_navbar_di_halaman_ubah_kembali_ke_dasbor(self):
+        klien = self.klien_login("web_navbar_ubah")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Buat diubah", "tanggal": "2026-12-01",
+        })
+        _, isi = klien.get("/ubah?id=" + self.id_transaksi_pertama(klien))
+        self.assertIn("<nav class='navbar'", isi)
+        # Di luar dasbor, tautannya diawali "/" supaya kembali ke dasbor dulu.
+        self.assertIn("href='/#riwayat'", isi)
+
+    def test_navbar_tidak_muncul_sebelum_login(self):
+        klien = KlienWeb(self.port)
+        _, isi = klien.get("/")
+        self.assertNotIn("<nav class='navbar'", isi)
+        self.assertNotIn("#riwayat", isi)
+
     def test_saring_riwayat_per_orang(self):
         from tabungan import transaksi as t
         klien = self.klien_login("web_saring")
@@ -1108,6 +1136,22 @@ class TestTampilanHP(unittest.TestCase):
         blok = blok.split("@media", 1)[0]
         self.assertIn("td.oleh { grid-area: oleh; }", blok)
         self.assertIn('"jenis oleh jumlah"', blok)
+
+    def test_navbar_tidak_menempel_di_hp(self):
+        """Di layar HP navbarnya dua baris; kalau menempel, layarnya habis."""
+        css = self.tampilan.CSS
+        # Menempelnya hanya diatur di dalam media query layar lebar.
+        self.assertEqual(css.count("position: sticky"), 1)
+        blok = css.split("min-width: 721px", 1)[1].split("@media", 1)[0]
+        self.assertIn("position: sticky", blok)
+
+    def test_tautan_navbar_cukup_besar_disentuh(self):
+        blok = self.tampilan.CSS.split("max-width: 540px", 1)[1]
+        blok = blok.split("@media", 1)[0]
+        self.assertIn(".navbar .menu a { padding: 12px", blok)
+
+    def test_judul_bagian_tidak_tertutup_navbar(self):
+        self.assertIn("scroll-margin-top", self.tampilan.CSS)
 
     def test_pilihan_penabung_dan_kelompok_tahun_cukup_besar_disentuh(self):
         blok = self.tampilan.CSS.split("pointer: coarse", 1)[1]

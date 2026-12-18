@@ -303,7 +303,7 @@ class Aplikasi(object):
                 sesi_db.simpan_pesan(conn, token,
                                      galat="Transaksi tidak ditemukan.")
                 return _alihkan("/")
-            return _html(tampilan.halaman_ubah(data, sesi["csrf"]))
+            return _html(tampilan.halaman_ubah(sesi["user"], data, sesi["csrf"]))
 
         if jalur != "/":
             return _html(
@@ -586,7 +586,8 @@ class Aplikasi(object):
                 sesi_db.simpan_pesan(conn, token, galat=str(err))
                 return _alihkan("/")
             return _html(
-                tampilan.halaman_ubah(data, sesi["csrf"], galat=str(err)),
+                tampilan.halaman_ubah(sesi["user"], data, sesi["csrf"],
+                                      galat=str(err)),
                 status=400,
             )
 

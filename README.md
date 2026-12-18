@@ -241,6 +241,9 @@ python3 cli.py --db /path/lain/tabungan.db
    password tidak bisa dipakai). Setelah daftar langsung login.
    Klik ikon mata di ujung kolom password kalau mau mengintip yang sudah diketik.
 2. **Login** — username + password. Lupa? Klik **Lupa password?** di bawah tombol Login.
+   Setelah login, ada **navbar** di atas berisi tautan ke tiap bagian halaman
+   (Ringkasan, Catat, Riwayat) dan tombol Logout. Di layar laptop navbarnya ikut
+   turun saat halaman digulir; di HP tidak, supaya layarnya tidak habis.
 3. **Catat transaksi** — pilih dulu **siapa** yang menabung (Nadila / Dendy), lalu isi
    jumlah, keterangan, dan tanggal (kosongkan = hari ini). Terakhir pilih
    **+ Uang Masuk** atau **- Uang Keluar**.
@@ -277,7 +280,7 @@ aplikasi-tabungan/
 ├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
 ├── Buka Aplikasi Tabungan.command   # klik dua kali: server + browser
 ├── Buka Versi Desktop.command       # klik dua kali: jendela desktop
-├── test_tabungan.py     # 151 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── test_tabungan.py     # 157 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root
@@ -308,7 +311,7 @@ bisa diuji sendiri-sendiri.
 cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabungan -v
 ```
 
-151 test:
+157 test:
 
 - **Logika** — validasi input uang/tanggal, hash password, username ganda, login salah,
   login–logout, saldo masuk/keluar, tolak saldo kurang, filter & hapus riwayat,
@@ -332,6 +335,8 @@ cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabunga
   perubahan yang bikin saldo minus ditolak (termasuk saat uang masuk dikecilkan),
   transaksi milik akun lain tidak bisa disentuh, dan CSRF salah ditolak.
 - **Riwayat per tahun** — pengelompokan, urutan tahun, dan total tiap tahun.
+- **Navbar** — muncul setelah login (tidak di halaman login), tautannya punya bagian
+  tujuan yang benar-benar ada, dan di halaman ubah tautannya kembali ke dasbor dulu.
 - **Saringan** — saring per orang, saringan orang + jenis sekaligus, tombol yang aktif
   tetap membawa pilihan satunya, pesan khusus saat hasil saringan kosong, dan nama asing
   di alamat yang diabaikan.
