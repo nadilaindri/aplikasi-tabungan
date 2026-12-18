@@ -777,12 +777,53 @@ class TestWeb(unittest.TestCase):
             })
             self.assertEqual(status, 200)
 
+        # Bawaannya tahun terbaru saja yang tampil.
         _, isi = klien.get("/")
         self.assertIn("<span class='tahun-nama'>2027</span>", isi)
-        self.assertIn("<span class='tahun-nama'>2026</span>", isi)
-        # Tahun terbaru terbuka, tahun lama terlipat.
-        self.assertIn("<details class='tahun' open>", isi)
-        self.assertIn("<details class='tahun'>", isi)
+        self.assertNotIn("<span class='tahun-nama'>2026</span>", isi)
+        self.assertIn("Setoran 2027-01-05", isi)
+        self.assertNotIn("Setoran 2026-12-01", isi)
+        # Kedua tahun tetap ada sebagai pilihan di dropdown.
+        self.assertIn("<option value='2027' selected>", isi)
+        self.assertIn("<option value='2026'>", isi)
+
+        # Pilih tahun lain, isinya ikut berganti.
+        _, isi = klien.get("/?tahun=2026")
+        self.assertIn("Setoran 2026-12-01", isi)
+        self.assertNotIn("Setoran 2027-01-05", isi)
+        self.assertIn("<option value='2026' selected>", isi)
+
+        # "Semua tahun" menampilkan keduanya sekaligus.
+        _, isi = klien.get("/?tahun=semua")
+        self.assertIn("Setoran 2026-12-01", isi)
+        self.assertIn("Setoran 2027-01-05", isi)
+
+    def test_tahun_asing_jatuh_ke_tahun_terbaru(self):
+        klien = self.klien_login("web_tahun_asing")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Satu-satunya", "tanggal": "2026-12-01",
+        })
+        for alamat in ("/?tahun=1999", "/?tahun=bukan-tahun", "/?tahun="):
+            status, isi = klien.get(alamat)
+            self.assertEqual(status, 200, alamat)
+            self.assertIn("Satu-satunya", isi)
+            self.assertIn("<option value='2026' selected>", isi)
+
+    def test_dropdown_tahun_membawa_saringan_lain(self):
+        from tabungan import transaksi as t
+        klien = self.klien_login("web_tahun_saring")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "keluar", "jumlah": "100000",
+            "keterangan": "Tarik Dendy", "tanggal": "2026-12-01",
+            "penabung": t.PENABUNG[1], "paksa": "1",
+        })
+        _, isi = klien.get("/?filter=keluar&orang=" + t.PENABUNG[1])
+        # Saringan jenis dan orang ikut terbawa saat tahunnya diganti.
+        self.assertIn("<input type='hidden' name='filter' value='keluar'>", isi)
+        self.assertIn(
+            "<input type='hidden' name='orang' value='{}'>".format(t.PENABUNG[1]),
+            isi)
 
     def test_jumlah_tidak_valid_tampil_pesan_galat(self):
         klien = self.klien_login("web_invalid")
@@ -1157,7 +1198,7 @@ class TestTampilanHP(unittest.TestCase):
         blok = self.tampilan.CSS.split("pointer: coarse", 1)[1]
         blok = blok.split("@media", 1)[0]
         self.assertIn(".pilih-orang label span", blok)
-        self.assertIn(".tahun > summary", blok)
+        self.assertIn(".pilih-tahun select", blok)
 
     def test_isian_cukup_besar_supaya_ios_tidak_zoom(self):
         css = self.tampilan.CSS

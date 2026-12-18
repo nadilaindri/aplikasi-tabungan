@@ -176,22 +176,32 @@ html { scroll-behavior: smooth; }
 .tahun { border: 1px solid #e6e8ec; border-radius: 12px; margin-bottom: 10px;
   overflow: hidden; }
 .tahun:last-child { margin-bottom: 0; }
-.tahun > summary { list-style: none; cursor: pointer; padding: 12px 16px;
-  display: flex; align-items: center; gap: 10px; background: #f8f9fb;
-  font-size: 14px; }
-.tahun > summary::-webkit-details-marker { display: none; }
-.tahun > summary:hover { background: #eef0f3; }
-.tahun > summary .panah { flex: 0 0 auto; color: #80868b; font-size: 11px;
-  transition: transform .15s; }
-.tahun[open] > summary .panah { transform: rotate(90deg); }
-.tahun > summary .tahun-nama { font-weight: 700; color: #1b1b1f;
-  font-size: 15px; }
-.tahun > summary .tahun-info { color: #5f6368; font-size: 13px; }
-.tahun > summary .tahun-angka { margin-left: auto; font-size: 13px;
+.kepala-tahun { padding: 12px 16px; display: flex; align-items: center;
+  gap: 10px; background: #f8f9fb; font-size: 14px;
+  border-bottom: 1px solid #e6e8ec; }
+.tahun-nama { font-weight: 700; color: #1b1b1f; font-size: 15px; }
+.tahun-info { color: #5f6368; font-size: 13px; }
+.tahun-angka { margin-left: auto; font-size: 13px;
   font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tahun > summary .tahun-angka .naik { color: #117a3d; font-weight: 600; }
-.tahun > summary .tahun-angka .turun { color: #b3261e; font-weight: 600; }
+.tahun-angka .naik { color: #117a3d; font-weight: 600; }
+.tahun-angka .turun { color: #b3261e; font-weight: 600; }
 .tahun .tabel-bungkus { padding: 0 16px; }
+
+/* Pemilih tahun. Bentuknya mengikuti kelompok tombol saringan di sebelahnya
+   supaya satu baris saringan terbaca sebagai satu kesatuan. */
+.pilih-tahun { display: flex; align-items: center; gap: 6px;
+  background: #eef0f3; padding: 4px; border-radius: 11px; }
+.pilih-tahun select { width: auto; padding: 7px 28px 7px 12px; font-size: 13px;
+  font-weight: 600; color: #0b5cab; background-color: #fff; border: 0;
+  border-radius: 8px; box-shadow: 0 1px 3px rgba(16, 24, 40, .14);
+  /* appearance:none mematikan panah bawaan sistem, lalu panahnya digambar
+     sendiri supaya bentuknya sama di Safari, Chrome, dan Firefox. */
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230b5cab' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; }
+.pilih-tahun select:focus-visible { outline: 2px solid #0b5cab;
+  outline-offset: 1px; }
+.pilih-tahun button { padding: 7px 12px; font-size: 13px; font-weight: 600; }
 
 /* ---------- Lencana jenis transaksi ---------- */
 .badge { display: inline-block; padding: 3px 11px; border-radius: 999px;
@@ -399,8 +409,11 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   .auth-form .bantuan.tengah a { display: inline-block; padding: 10px 14px; }
   .filter a { padding: 12px 15px; }
   .navbar .menu a { padding: 12px 14px; }
+  /* Ikut 16px seperti kolom isian lain: di bawah itu Safari iOS
+     otomatis mem-perbesar halaman begitu dropdownnya disentuh. */
+  .pilih-tahun select { font-size: 16px; padding: 10px 30px 10px 12px;
+    min-height: 44px; }
   .pilih-orang label span { padding: 12px 18px; }
-  .tahun > summary { padding: 15px 16px; }
 }
 
 @media (max-width: 540px) {
@@ -431,8 +444,11 @@ button.lihat-password:focus-visible { outline: 2px solid #0b5cab;
   .orang .jumlah-orang { font-size: 22px; margin-top: 10px; }
   .orang .rinci { font-size: 12px; }
   .tahun .tabel-bungkus { padding: 0 14px; }
-  .tahun > summary { flex-wrap: wrap; gap: 4px 8px; }
-  .tahun > summary .tahun-angka { margin-left: auto; }
+  .kepala-tahun { flex-wrap: wrap; gap: 4px 8px; }
+  .kepala-tahun .tahun-angka { margin-left: auto; }
+  /* Dropdown tahun turun ke baris sendiri selebar kartu. */
+  .pilih-tahun { width: 100%; }
+  .pilih-tahun select { flex: 1 1 auto; }
 
   .wadah { padding: 16px 14px 44px; }
   .navbar { padding: 14px 16px; gap: 10px; }
@@ -539,6 +555,24 @@ a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18
 })();
 """
 
+# Dropdown tahun di riwayat. Tanpa JavaScript, tahunnya dipilih lalu tombol
+# "Tampilkan" ditekan — itu sudah cukup dan tetap jalan. Kalau JavaScript
+# hidup, tombolnya tidak perlu: halaman langsung berpindah begitu pilihannya
+# diganti, jadi tombolnya disembunyikan supaya tidak ada tombol yang menganggur.
+SKRIP_PILIH_TAHUN = """
+(function () {
+  var form = document.querySelector('form.pilih-tahun');
+  if (!form) { return; }
+
+  var pilihan = form.querySelector('select');
+  var tombol = form.querySelector('button');
+  if (!pilihan || !tombol) { return; }
+
+  tombol.hidden = true;
+  pilihan.addEventListener('change', function () { form.submit(); });
+})();
+"""
+
 
 def kerangka(judul, isi, kelas_body=""):
     # Catatan: template ini dipakai dengan .format(), jadi CSS dan skrip
@@ -558,7 +592,8 @@ def kerangka(judul, isi, kelas_body=""):
         "<body class='{kelas}'><div class='wadah'>{isi}</div>"
         "<script>{skrip}</script></body></html>"
     ).format(judul=esc(judul), css=CSS, isi=isi, kelas=kelas_body,
-             skrip=SKRIP_LIHAT_PASSWORD, ikon=_tautan_ikon())
+             skrip=SKRIP_LIHAT_PASSWORD + SKRIP_PILIH_TAHUN,
+             ikon=_tautan_ikon())
 
 
 def _tautan_ikon():
@@ -820,13 +855,28 @@ def _angka_tahun(tahun):
     return " ".join(bagian)
 
 
-def _riwayat(daftar_trx, csrf, tersaring=False):
-    """Riwayat dikelompokkan per tahun; tahun terbaru terbuka, sisanya terlipat.
+TAHUN_SEMUA = "semua"
 
-    Pakai <details>/<summary> bawaan HTML, jadi melipat dan membuka kelompok
-    tidak butuh JavaScript sama sekali.
+
+def pilih_tahun(kelompok, tahun_diminta):
+    """Tahun mana yang ditampilkan: yang diminta, atau tahun terbaru.
+
+    Tahun yang diminta bisa tidak ada isinya — misal setelah saringan orang
+    diganti. Daripada menampilkan halaman kosong, dialihkan ke tahun terbaru
+    yang memang punya transaksi.
     """
-    if not daftar_trx:
+    tersedia = [k["tahun"] for k in kelompok]
+    diminta = (tahun_diminta or "").strip()
+    if diminta == TAHUN_SEMUA:
+        return TAHUN_SEMUA
+    if diminta in tersedia:
+        return diminta
+    return tersedia[0] if tersedia else None
+
+
+def _riwayat(kelompok, csrf, tahun_tampil, tersaring=False):
+    """Riwayat satu tahun, atau semua tahun kalau yang dipilih "semua"."""
+    if not kelompok:
         # Kosong karena saringannya, bukan karena belum pernah mencatat:
         # "catat yang pertama" malah membingungkan di keadaan ini.
         if tersaring:
@@ -834,19 +884,17 @@ def _riwayat(daftar_trx, csrf, tersaring=False):
                     "saringan ini.</p>")
         return "<p class='kosong'>Belum ada transaksi. Catat yang pertama di atas.</p>"
 
-    kelompok = trx.kelompok_tahun(daftar_trx)
+    if tahun_tampil != TAHUN_SEMUA:
+        kelompok = [k for k in kelompok if k["tahun"] == tahun_tampil]
+
     bagian = []
-    for urutan, tahun in enumerate(kelompok):
+    for tahun in kelompok:
         bagian.append(
-            "<details class='tahun'{buka}><summary>"
-            "<span class='panah'>&#9654;</span>"
+            "<section class='tahun'><div class='kepala-tahun'>"
             "<span class='tahun-nama'>{tahun}</span>"
             "<span class='tahun-info'>{n} transaksi</span>"
             "<span class='tahun-angka'>{angka}</span>"
-            "</summary>{tabel}</details>".format(
-                # Tahun terbaru saja yang langsung terbuka, supaya riwayat
-                # yang sudah bertahun-tahun tidak memanjang ke bawah.
-                buka=" open" if urutan == 0 else "",
+            "</div>{tabel}</section>".format(
                 tahun=esc(tahun["tahun"]),
                 n=tahun["jumlah_transaksi"],
                 angka=_angka_tahun(tahun),
@@ -1036,13 +1084,15 @@ def _pilih_penabung():
     )
 
 
-def _tautan_saringan(filter_kode, orang_kode, label, aktif):
+def _tautan_saringan(filter_kode, orang_kode, tahun_kode, label, aktif):
     """Satu tombol saringan. Pilihan saringan yang lain ikut dibawa."""
     bagian = []
     if filter_kode and filter_kode != "semua":
         bagian.append("filter=" + quote(filter_kode))
     if orang_kode:
         bagian.append("orang=" + quote(orang_kode))
+    if tahun_kode:
+        bagian.append("tahun=" + quote(tahun_kode))
     # &amp; bukan &: di dalam atribut HTML, & harus ditulis sebagai entitas.
     alamat = "/?" + "&amp;".join(bagian) if bagian else "/"
     return "<a href='{alamat}'{kelas}>{label}</a>".format(
@@ -1052,31 +1102,83 @@ def _tautan_saringan(filter_kode, orang_kode, label, aktif):
     )
 
 
-def _baris_saringan(filter_aktif, orang_aktif):
-    """Dua kelompok tombol: jenis transaksi, dan penabung.
+def _dropdown_tahun(kelompok, tahun_tampil, filter_aktif, orang_aktif):
+    """Dropdown pemilih tahun; riwayat yang muncul mengikuti pilihan ini.
 
-    Keduanya saling menjaga pilihan yang lain, jadi "Keluar" dan "Dendy" bisa
-    menyala bersamaan. Kelompok penabung disembunyikan kalau penabungnya cuma
-    satu orang, karena saringannya tidak ada gunanya.
+    Bentuknya form GET biasa, jadi tetap jalan walau JavaScript dimatikan:
+    pilih tahunnya, lalu tekan Tampilkan. Kalau JavaScript hidup, tombolnya
+    disembunyikan dan halamannya berpindah begitu pilihannya diganti.
     """
+    if not kelompok:
+        return ""
+
+    tersembunyi = []
+    if filter_aktif and filter_aktif != "semua":
+        tersembunyi.append(
+            "<input type='hidden' name='filter' value='{}'>".format(
+                esc(filter_aktif)))
+    if orang_aktif:
+        tersembunyi.append(
+            "<input type='hidden' name='orang' value='{}'>".format(
+                esc(orang_aktif)))
+
+    pilihan = []
+    for tahun in kelompok:
+        pilihan.append(
+            "<option value='{t}'{pilih}>{t} ({n} transaksi)</option>".format(
+                t=esc(tahun["tahun"]),
+                n=tahun["jumlah_transaksi"],
+                pilih=" selected" if tahun["tahun"] == tahun_tampil else "",
+            )
+        )
+    # Pilihan "semua" ditaruh paling bawah: yang paling sering dipakai adalah
+    # satu tahun tertentu, dan itulah gunanya dropdown ini.
+    pilihan.append("<option value='{s}'{pilih}>Semua tahun</option>".format(
+        s=TAHUN_SEMUA, pilih=" selected" if tahun_tampil == TAHUN_SEMUA else ""))
+
+    return (
+        "<form class='pilih-tahun' method='get' action='/'>{tersembunyi}"
+        "<select name='tahun' aria-label='Tahun riwayat'>{pilihan}</select>"
+        "<button class='kecil' type='submit'>Tampilkan</button>"
+        "</form>"
+    ).format(tersembunyi="".join(tersembunyi), pilihan="".join(pilihan))
+
+
+def _baris_saringan(filter_aktif, orang_aktif, kelompok, tahun_tampil):
+    """Saringan riwayat: jenis transaksi, penabung, dan tahun.
+
+    Ketiganya saling menjaga pilihan yang lain, jadi "Keluar" + "Dendy" +
+    tahun 2026 bisa menyala bersamaan. Kelompok penabung disembunyikan kalau
+    penabungnya cuma satu orang, karena saringannya tidak ada gunanya.
+    """
+    # Tahun ikut dibawa tombol lain hanya kalau tahun tertentu yang dipilih;
+    # kalau tidak, biarkan halaman berikutnya memilih tahun terbarunya sendiri.
+    bawa_tahun = tahun_tampil if tahun_tampil == TAHUN_SEMUA else None
+
     jenis = []
     for kode, label in (("semua", "Semua"), ("masuk", "Masuk"), ("keluar", "Keluar")):
-        jenis.append(_tautan_saringan(kode, orang_aktif, label,
+        jenis.append(_tautan_saringan(kode, orang_aktif, bawa_tahun, label,
                                       kode == filter_aktif))
     hasil = "<div class='filter'>" + "".join(jenis) + "</div>"
 
     if len(trx.PENABUNG) > 1:
-        orang = [_tautan_saringan(filter_aktif, None, "Semua orang",
+        orang = [_tautan_saringan(filter_aktif, None, bawa_tahun, "Semua orang",
                                   not orang_aktif)]
         for nama in trx.PENABUNG:
-            orang.append(_tautan_saringan(filter_aktif, nama, nama,
+            orang.append(_tautan_saringan(filter_aktif, nama, bawa_tahun, nama,
                                           nama == orang_aktif))
         hasil += "<div class='filter'>" + "".join(orang) + "</div>"
+
+    hasil += _dropdown_tahun(kelompok, tahun_tampil, filter_aktif, orang_aktif)
     return "<div class='saringan'>" + hasil + "</div>"
 
 
 def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
-                      pesan=None, galat=None, orang_aktif=None):
+                      pesan=None, galat=None, orang_aktif=None, tahun_aktif=None):
+    # Riwayatnya dikelompokkan sekali di sini, lalu dipakai dua kali: untuk
+    # mengisi pilihan tahun di dropdown, dan untuk menampilkan tahun terpilih.
+    kelompok = trx.kelompok_tahun(daftar_trx)
+    tahun_tampil = pilih_tahun(kelompok, tahun_aktif)
 
     return kerangka(
         "Tabungan Bersama",
@@ -1124,11 +1226,12 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
             keluar=esc(format_uang(info["total_keluar"])),
             n=info["jumlah_transaksi"],
             hari_ini=esc(hari_ini),
-            saringan=_baris_saringan(filter_aktif, orang_aktif),
+            saringan=_baris_saringan(filter_aktif, orang_aktif,
+                                     kelompok, tahun_tampil),
             kartu_orang=_kartu_penabung(info),
             pilih_orang=_pilih_penabung(),
             tabel=_riwayat(
-                daftar_trx, csrf,
+                kelompok, csrf, tahun_tampil,
                 tersaring=(filter_aktif != "semua" or bool(orang_aktif)),
             ),
         ),

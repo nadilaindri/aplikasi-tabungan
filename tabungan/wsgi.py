@@ -332,6 +332,10 @@ class Aplikasi(object):
         except ValidasiError:
             orang = None
 
+        # Tahun tidak divalidasi di sini: tampilan yang tahu tahun mana saja
+        # yang ada isinya, dan tahun asing otomatis jatuh ke tahun terbaru.
+        tahun = (kueri.get("tahun") or [""])[0].strip()
+
         pesan, galat = sesi_db.ambil_pesan(conn, token)
         sesi_db.perpanjang(conn, token)
         user_id = sesi["user"]["id"]
@@ -345,6 +349,7 @@ class Aplikasi(object):
             pesan,
             galat,
             orang_aktif=orang,
+            tahun_aktif=tahun,
         ))
 
     # --- POST ---------------------------------------------------------
