@@ -682,6 +682,64 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertIn("action='/ubah'", isi)  # masih di halaman ubah
 
+    def test_saring_riwayat_per_orang(self):
+        from tabungan import transaksi as t
+        klien = self.klien_login("web_saring")
+        for nama, jumlah, ket in ((t.PENABUNG[0], "100000", "Setoran Nadila"),
+                                  (t.PENABUNG[1], "200000", "Setoran Dendy")):
+            klien.post("/transaksi", {
+                "csrf": klien.csrf(), "jenis": "masuk", "jumlah": jumlah,
+                "keterangan": ket, "tanggal": "2026-12-01", "penabung": nama,
+            })
+
+        _, isi = klien.get("/?orang=" + t.PENABUNG[1])
+        self.assertIn("Setoran Dendy", isi)
+        self.assertNotIn("Setoran Nadila", isi)
+        # Kartu per orang tetap menampilkan total keduanya, bukan ikut disaring.
+        self.assertIn("Siapa Menabung Berapa", isi)
+        self.assertIn("Rp 100.000", isi)
+
+    def test_saringan_orang_dan_jenis_jalan_bersamaan(self):
+        from tabungan import transaksi as t
+        klien = self.klien_login("web_saring2")
+        for jenis, jumlah, ket, nama in (
+                ("masuk", "500000", "Masuk Dendy", t.PENABUNG[1]),
+                ("keluar", "50000", "Keluar Dendy", t.PENABUNG[1]),
+                ("masuk", "300000", "Masuk Nadila", t.PENABUNG[0])):
+            klien.post("/transaksi", {
+                "csrf": klien.csrf(), "jenis": jenis, "jumlah": jumlah,
+                "keterangan": ket, "tanggal": "2026-12-01", "penabung": nama,
+            })
+
+        _, isi = klien.get("/?filter=keluar&orang=" + t.PENABUNG[1])
+        self.assertIn("Keluar Dendy", isi)
+        self.assertNotIn("Masuk Dendy", isi)
+        self.assertNotIn("Masuk Nadila", isi)
+        # Tombol saringan yang sedang aktif tetap membawa pilihan satunya.
+        self.assertIn("filter=keluar&amp;orang=" + t.PENABUNG[0], isi)
+
+    def test_saringan_kosong_bukan_berarti_belum_pernah_mencatat(self):
+        from tabungan import transaksi as t
+        klien = self.klien_login("web_saring_kosong")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Punya Nadila", "tanggal": "2026-12-01",
+            "penabung": t.PENABUNG[0],
+        })
+        _, isi = klien.get("/?orang=" + t.PENABUNG[1])
+        self.assertIn("Tidak ada transaksi yang cocok", isi)
+        self.assertNotIn("Catat yang pertama", isi)
+
+    def test_nama_asing_di_alamat_diabaikan(self):
+        klien = self.klien_login("web_saring_asing")
+        klien.post("/transaksi", {
+            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
+            "keterangan": "Tetap kelihatan", "tanggal": "2026-12-01",
+        })
+        status, isi = klien.get("/?orang=Orang%20Asing")
+        self.assertEqual(status, 200)
+        self.assertIn("Tetap kelihatan", isi)
+
     def test_riwayat_dipisah_per_tahun(self):
         klien = self.klien_login("web_tahun")
         for tanggal in ("2026-12-01", "2027-01-05"):

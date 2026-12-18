@@ -325,18 +325,26 @@ class Aplikasi(object):
         if jenis is None:
             pilihan = "semua"
 
+        # Nama yang tidak dikenal (alamat diketik sendiri, atau nama yang
+        # sudah diganti) diperlakukan seperti tanpa saringan, bukan galat.
+        try:
+            orang = trx.nama_penabung((kueri.get("orang") or [""])[0])
+        except ValidasiError:
+            orang = None
+
         pesan, galat = sesi_db.ambil_pesan(conn, token)
         sesi_db.perpanjang(conn, token)
         user_id = sesi["user"]["id"]
         return _html(tampilan.halaman_dashboard(
             sesi["user"],
             trx.ringkasan(conn, user_id),
-            trx.daftar(conn, user_id, jenis=jenis),
+            trx.daftar(conn, user_id, jenis=jenis, penabung=orang),
             pilihan,
             sesi["csrf"],
             _hari_ini(),
             pesan,
             galat,
+            orang_aktif=orang,
         ))
 
     # --- POST ---------------------------------------------------------

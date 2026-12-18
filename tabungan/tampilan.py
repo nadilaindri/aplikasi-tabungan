@@ -7,6 +7,7 @@ sendiri dan bisa dipakai baik oleh server pengembangan maupun gunicorn.
 
 import html
 import os
+from urllib.parse import quote
 
 from . import transaksi as trx
 from .auth import PANJANG_PASSWORD_MIN
@@ -195,8 +196,12 @@ td.oleh { color: #3c4043; }
   font-size: 12px; font-weight: 600; background: #eef0f3; color: #3c4043; }
 .chip-orang.kosong { background: transparent; color: #9aa0a6; font-weight: 500;
   padding-left: 0; }
-.filter { display: flex; gap: 6px; margin-bottom: 14px; background: #eef0f3;
-          padding: 4px; border-radius: 11px; width: fit-content; }
+/* Dua kelompok saringan berdampingan; di layar sempit yang kedua turun
+   ke baris berikutnya sendiri. */
+.saringan { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.filter { display: flex; gap: 6px; background: #eef0f3;
+          padding: 4px; border-radius: 11px; width: fit-content;
+          max-width: 100%; flex-wrap: wrap; }
 .filter a { padding: 6px 15px; border-radius: 8px; text-decoration: none;
             color: #5f6368; font-size: 13px; font-weight: 600;
             transition: background .15s, color .15s; }
@@ -780,13 +785,18 @@ def _angka_tahun(tahun):
     return " ".join(bagian)
 
 
-def _riwayat(daftar_trx, csrf):
+def _riwayat(daftar_trx, csrf, tersaring=False):
     """Riwayat dikelompokkan per tahun; tahun terbaru terbuka, sisanya terlipat.
 
     Pakai <details>/<summary> bawaan HTML, jadi melipat dan membuka kelompok
     tidak butuh JavaScript sama sekali.
     """
     if not daftar_trx:
+        # Kosong karena saringannya, bukan karena belum pernah mencatat:
+        # "catat yang pertama" malah membingungkan di keadaan ini.
+        if tersaring:
+            return ("<p class='kosong'>Tidak ada transaksi yang cocok dengan "
+                    "saringan ini.</p>")
         return "<p class='kosong'>Belum ada transaksi. Catat yang pertama di atas.</p>"
 
     kelompok = trx.kelompok_tahun(daftar_trx)
@@ -959,14 +969,47 @@ def _pilih_penabung():
     )
 
 
-def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
-                      pesan=None, galat=None):
-    tombol_filter = []
+def _tautan_saringan(filter_kode, orang_kode, label, aktif):
+    """Satu tombol saringan. Pilihan saringan yang lain ikut dibawa."""
+    bagian = []
+    if filter_kode and filter_kode != "semua":
+        bagian.append("filter=" + quote(filter_kode))
+    if orang_kode:
+        bagian.append("orang=" + quote(orang_kode))
+    # &amp; bukan &: di dalam atribut HTML, & harus ditulis sebagai entitas.
+    alamat = "/?" + "&amp;".join(bagian) if bagian else "/"
+    return "<a href='{alamat}'{kelas}>{label}</a>".format(
+        alamat=alamat,
+        kelas=" class='aktif'" if aktif else "",
+        label=esc(label),
+    )
+
+
+def _baris_saringan(filter_aktif, orang_aktif):
+    """Dua kelompok tombol: jenis transaksi, dan penabung.
+
+    Keduanya saling menjaga pilihan yang lain, jadi "Keluar" dan "Dendy" bisa
+    menyala bersamaan. Kelompok penabung disembunyikan kalau penabungnya cuma
+    satu orang, karena saringannya tidak ada gunanya.
+    """
+    jenis = []
     for kode, label in (("semua", "Semua"), ("masuk", "Masuk"), ("keluar", "Keluar")):
-        kelas = " class='aktif'" if kode == filter_aktif else ""
-        tombol_filter.append(
-            "<a href='/?filter={}'{}>{}</a>".format(kode, kelas, label)
-        )
+        jenis.append(_tautan_saringan(kode, orang_aktif, label,
+                                      kode == filter_aktif))
+    hasil = "<div class='filter'>" + "".join(jenis) + "</div>"
+
+    if len(trx.PENABUNG) > 1:
+        orang = [_tautan_saringan(filter_aktif, None, "Semua orang",
+                                  not orang_aktif)]
+        for nama in trx.PENABUNG:
+            orang.append(_tautan_saringan(filter_aktif, nama, nama,
+                                          nama == orang_aktif))
+        hasil += "<div class='filter'>" + "".join(orang) + "</div>"
+    return "<div class='saringan'>" + hasil + "</div>"
+
+
+def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
+                      pesan=None, galat=None, orang_aktif=None):
 
     return kerangka(
         "Tabungan Bersama",
@@ -1013,7 +1056,7 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
         "- Uang Keluar</button></div>"
         "</div></form></div>"
         "<div class='kartu'><h2>Riwayat Transaksi</h2>"
-        "<div class='filter'>{filter}</div>{tabel}</div>".format(
+        "{saringan}{tabel}</div>".format(
             logo=LOGO_SVG,
             username=esc(user["username"]),
             csrf=esc(csrf),
@@ -1023,10 +1066,13 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
             keluar=esc(format_uang(info["total_keluar"])),
             n=info["jumlah_transaksi"],
             hari_ini=esc(hari_ini),
-            filter="".join(tombol_filter),
+            saringan=_baris_saringan(filter_aktif, orang_aktif),
             kartu_orang=_kartu_penabung(info),
             pilih_orang=_pilih_penabung(),
-            tabel=_riwayat(daftar_trx, csrf),
+            tabel=_riwayat(
+                daftar_trx, csrf,
+                tersaring=(filter_aktif != "semua" or bool(orang_aktif)),
+            ),
         ),
     )
 

@@ -248,8 +248,10 @@ python3 cli.py --db /path/lain/tabungan.db
    berapa, dari berapa kali transaksi. Batang warnanya membandingkan jumlah setoran
    keduanya.
 5. **Riwayat** — dikelompokkan per tahun, tahun terbaru terbuka dan tahun lama terlipat
-   (klik judul tahunnya untuk membuka). Bisa difilter masuk/keluar, dan tiap baris
-   punya tombol **Ubah** dan **Hapus**.
+   (klik judul tahunnya untuk membuka). Ada dua baris saringan: masuk/keluar, dan per
+   orang — keduanya bisa menyala bersamaan, misal **Keluar + Dendy**. Tiap baris punya
+   tombol **Ubah** dan **Hapus**. Kartu "siapa menabung berapa" di atas tetap
+   menampilkan total penuh, tidak ikut tersaring.
 6. **Ubah transaksi** — tombol **Ubah** membuka halaman tersendiri: jenis, penabung,
    jumlah, keterangan, dan tanggal semuanya bisa dibetulkan. Kalau perubahannya membuat
    saldo jadi minus, aplikasi bertanya dulu.
@@ -275,7 +277,7 @@ aplikasi-tabungan/
 ├── DEPLOY.md            # panduan mendapatkan URL publik, langkah demi langkah
 ├── Buka Aplikasi Tabungan.command   # klik dua kali: server + browser
 ├── Buka Versi Desktop.command       # klik dua kali: jendela desktop
-├── test_tabungan.py     # 147 pengujian (unit + HTTP + WSGI + smoke test GUI)
+├── test_tabungan.py     # 151 pengujian (unit + HTTP + WSGI + smoke test GUI)
 ├── requirements.txt     # gunicorn (hanya untuk production)
 ├── Procfile             # perintah start untuk platform hosting
 ├── Dockerfile           # image siap deploy, jalan sebagai non-root
@@ -306,7 +308,7 @@ bisa diuji sendiri-sendiri.
 cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabungan -v
 ```
 
-147 test:
+151 test:
 
 - **Logika** — validasi input uang/tanggal, hash password, username ganda, login salah,
   login–logout, saldo masuk/keluar, tolak saldo kurang, filter & hapus riwayat,
@@ -330,6 +332,9 @@ cd /Users/nadila/Downloads/aplikasi-tabungan && python3 -m unittest test_tabunga
   perubahan yang bikin saldo minus ditolak (termasuk saat uang masuk dikecilkan),
   transaksi milik akun lain tidak bisa disentuh, dan CSRF salah ditolak.
 - **Riwayat per tahun** — pengelompokan, urutan tahun, dan total tiap tahun.
+- **Saringan** — saring per orang, saringan orang + jenis sekaligus, tombol yang aktif
+  tetap membawa pilihan satunya, pesan khusus saat hasil saringan kosong, dan nama asing
+  di alamat yang diabaikan.
 - **Email & migrasi** — validasi dan perapian email, email ganda, cari akun lewat
   username/email, ganti password, dan database versi lama berisi data yang otomatis
   ditambahi kolom `email` dan `penabung` tanpa kehilangan transaksinya.
