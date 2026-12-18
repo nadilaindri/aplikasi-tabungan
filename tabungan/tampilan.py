@@ -1084,13 +1084,11 @@ def _pilih_penabung():
     )
 
 
-def _tautan_saringan(filter_kode, orang_kode, tahun_kode, label, aktif):
+def _tautan_saringan(filter_kode, tahun_kode, label, aktif):
     """Satu tombol saringan. Pilihan saringan yang lain ikut dibawa."""
     bagian = []
     if filter_kode and filter_kode != "semua":
         bagian.append("filter=" + quote(filter_kode))
-    if orang_kode:
-        bagian.append("orang=" + quote(orang_kode))
     if tahun_kode:
         bagian.append("tahun=" + quote(tahun_kode))
     # &amp; bukan &: di dalam atribut HTML, & harus ditulis sebagai entitas.
@@ -1102,7 +1100,7 @@ def _tautan_saringan(filter_kode, orang_kode, tahun_kode, label, aktif):
     )
 
 
-def _dropdown_tahun(kelompok, tahun_tampil, filter_aktif, orang_aktif):
+def _dropdown_tahun(kelompok, tahun_tampil, filter_aktif):
     """Dropdown pemilih tahun; riwayat yang muncul mengikuti pilihan ini.
 
     Bentuknya form GET biasa, jadi tetap jalan walau JavaScript dimatikan:
@@ -1117,10 +1115,6 @@ def _dropdown_tahun(kelompok, tahun_tampil, filter_aktif, orang_aktif):
         tersembunyi.append(
             "<input type='hidden' name='filter' value='{}'>".format(
                 esc(filter_aktif)))
-    if orang_aktif:
-        tersembunyi.append(
-            "<input type='hidden' name='orang' value='{}'>".format(
-                esc(orang_aktif)))
 
     pilihan = []
     for tahun in kelompok:
@@ -1144,12 +1138,13 @@ def _dropdown_tahun(kelompok, tahun_tampil, filter_aktif, orang_aktif):
     ).format(tersembunyi="".join(tersembunyi), pilihan="".join(pilihan))
 
 
-def _baris_saringan(filter_aktif, orang_aktif, kelompok, tahun_tampil):
-    """Saringan riwayat: jenis transaksi, penabung, dan tahun.
+def _baris_saringan(filter_aktif, kelompok, tahun_tampil):
+    """Saringan riwayat: jenis transaksi dan tahun.
 
-    Ketiganya saling menjaga pilihan yang lain, jadi "Keluar" + "Dendy" +
-    tahun 2026 bisa menyala bersamaan. Kelompok penabung disembunyikan kalau
-    penabungnya cuma satu orang, karena saringannya tidak ada gunanya.
+    Keduanya saling menjaga pilihan yang lain, jadi "Keluar" + tahun 2026 bisa
+    menyala bersamaan. Siapa yang menabung tidak disaring di sini: hitungan per
+    orang sudah ada di kartu "Siapa menabung berapa", dan tiap baris riwayat
+    sudah menyebut namanya di kolom "Oleh".
     """
     # Tahun ikut dibawa tombol lain hanya kalau tahun tertentu yang dipilih;
     # kalau tidak, biarkan halaman berikutnya memilih tahun terbarunya sendiri.
@@ -1157,24 +1152,15 @@ def _baris_saringan(filter_aktif, orang_aktif, kelompok, tahun_tampil):
 
     jenis = []
     for kode, label in (("semua", "Semua"), ("masuk", "Masuk"), ("keluar", "Keluar")):
-        jenis.append(_tautan_saringan(kode, orang_aktif, bawa_tahun, label,
+        jenis.append(_tautan_saringan(kode, bawa_tahun, label,
                                       kode == filter_aktif))
     hasil = "<div class='filter'>" + "".join(jenis) + "</div>"
-
-    if len(trx.PENABUNG) > 1:
-        orang = [_tautan_saringan(filter_aktif, None, bawa_tahun, "Semua orang",
-                                  not orang_aktif)]
-        for nama in trx.PENABUNG:
-            orang.append(_tautan_saringan(filter_aktif, nama, bawa_tahun, nama,
-                                          nama == orang_aktif))
-        hasil += "<div class='filter'>" + "".join(orang) + "</div>"
-
-    hasil += _dropdown_tahun(kelompok, tahun_tampil, filter_aktif, orang_aktif)
+    hasil += _dropdown_tahun(kelompok, tahun_tampil, filter_aktif)
     return "<div class='saringan'>" + hasil + "</div>"
 
 
 def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
-                      pesan=None, galat=None, orang_aktif=None, tahun_aktif=None):
+                      pesan=None, galat=None, tahun_aktif=None):
     # Riwayatnya dikelompokkan sekali di sini, lalu dipakai dua kali: untuk
     # mengisi pilihan tahun di dropdown, dan untuk menampilkan tahun terpilih.
     kelompok = trx.kelompok_tahun(daftar_trx)
@@ -1226,13 +1212,12 @@ def halaman_dashboard(user, info, daftar_trx, filter_aktif, csrf, hari_ini,
             keluar=esc(format_uang(info["total_keluar"])),
             n=info["jumlah_transaksi"],
             hari_ini=esc(hari_ini),
-            saringan=_baris_saringan(filter_aktif, orang_aktif,
-                                     kelompok, tahun_tampil),
+            saringan=_baris_saringan(filter_aktif, kelompok, tahun_tampil),
             kartu_orang=_kartu_penabung(info),
             pilih_orang=_pilih_penabung(),
             tabel=_riwayat(
                 kelompok, csrf, tahun_tampil,
-                tersaring=(filter_aktif != "semua" or bool(orang_aktif)),
+                tersaring=(filter_aktif != "semua"),
             ),
         ),
     )

@@ -710,7 +710,13 @@ class TestWeb(unittest.TestCase):
         self.assertNotIn("<nav class='navbar'", isi)
         self.assertNotIn("#riwayat", isi)
 
-    def test_saring_riwayat_per_orang(self):
+    def test_riwayat_tidak_disaring_per_orang(self):
+        """Riwayat tidak punya saringan orang; nama dibaca dari kolom "Oleh".
+
+        Hitungan per orang sudah ada di kartu "Siapa Menabung Berapa", jadi
+        saringannya dihapus. Alamat lama yang masih memakai ?orang= tidak boleh
+        menyembunyikan transaksi siapa pun.
+        """
         from tabungan import transaksi as t
         klien = self.klien_login("web_saring")
         for nama, jumlah, ket in ((t.PENABUNG[0], "100000", "Setoran Nadila"),
@@ -720,31 +726,15 @@ class TestWeb(unittest.TestCase):
                 "keterangan": ket, "tanggal": "2026-12-01", "penabung": nama,
             })
 
-        _, isi = klien.get("/?orang=" + t.PENABUNG[1])
-        self.assertIn("Setoran Dendy", isi)
-        self.assertNotIn("Setoran Nadila", isi)
-        # Kartu per orang tetap menampilkan total keduanya, bukan ikut disaring.
-        self.assertIn("Siapa Menabung Berapa", isi)
-        self.assertIn("Rp 100.000", isi)
+        _, isi = klien.get("/")
+        self.assertNotIn("Semua orang", isi)
+        self.assertNotIn("orang=", isi)
 
-    def test_saringan_orang_dan_jenis_jalan_bersamaan(self):
-        from tabungan import transaksi as t
-        klien = self.klien_login("web_saring2")
-        for jenis, jumlah, ket, nama in (
-                ("masuk", "500000", "Masuk Dendy", t.PENABUNG[1]),
-                ("keluar", "50000", "Keluar Dendy", t.PENABUNG[1]),
-                ("masuk", "300000", "Masuk Nadila", t.PENABUNG[0])):
-            klien.post("/transaksi", {
-                "csrf": klien.csrf(), "jenis": jenis, "jumlah": jumlah,
-                "keterangan": ket, "tanggal": "2026-12-01", "penabung": nama,
-            })
-
-        _, isi = klien.get("/?filter=keluar&orang=" + t.PENABUNG[1])
-        self.assertIn("Keluar Dendy", isi)
-        self.assertNotIn("Masuk Dendy", isi)
-        self.assertNotIn("Masuk Nadila", isi)
-        # Tombol saringan yang sedang aktif tetap membawa pilihan satunya.
-        self.assertIn("filter=keluar&amp;orang=" + t.PENABUNG[0], isi)
+        for alamat in ("/", "/?orang=" + t.PENABUNG[1], "/?orang=Orang%20Asing"):
+            status, isi = klien.get(alamat)
+            self.assertEqual(status, 200, alamat)
+            self.assertIn("Setoran Dendy", isi, alamat)
+            self.assertIn("Setoran Nadila", isi, alamat)
 
     def test_saringan_kosong_bukan_berarti_belum_pernah_mencatat(self):
         from tabungan import transaksi as t
@@ -754,19 +744,9 @@ class TestWeb(unittest.TestCase):
             "keterangan": "Punya Nadila", "tanggal": "2026-12-01",
             "penabung": t.PENABUNG[0],
         })
-        _, isi = klien.get("/?orang=" + t.PENABUNG[1])
+        _, isi = klien.get("/?filter=keluar")
         self.assertIn("Tidak ada transaksi yang cocok", isi)
         self.assertNotIn("Catat yang pertama", isi)
-
-    def test_nama_asing_di_alamat_diabaikan(self):
-        klien = self.klien_login("web_saring_asing")
-        klien.post("/transaksi", {
-            "csrf": klien.csrf(), "jenis": "masuk", "jumlah": "100000",
-            "keterangan": "Tetap kelihatan", "tanggal": "2026-12-01",
-        })
-        status, isi = klien.get("/?orang=Orang%20Asing")
-        self.assertEqual(status, 200)
-        self.assertIn("Tetap kelihatan", isi)
 
     def test_riwayat_dipisah_per_tahun(self):
         klien = self.klien_login("web_tahun")
@@ -810,7 +790,7 @@ class TestWeb(unittest.TestCase):
             self.assertIn("Satu-satunya", isi)
             self.assertIn("<option value='2026' selected>", isi)
 
-    def test_dropdown_tahun_membawa_saringan_lain(self):
+    def test_dropdown_tahun_membawa_saringan_jenis(self):
         from tabungan import transaksi as t
         klien = self.klien_login("web_tahun_saring")
         klien.post("/transaksi", {
@@ -818,12 +798,10 @@ class TestWeb(unittest.TestCase):
             "keterangan": "Tarik Dendy", "tanggal": "2026-12-01",
             "penabung": t.PENABUNG[1], "paksa": "1",
         })
-        _, isi = klien.get("/?filter=keluar&orang=" + t.PENABUNG[1])
-        # Saringan jenis dan orang ikut terbawa saat tahunnya diganti.
+        _, isi = klien.get("/?filter=keluar")
+        # Saringan jenis ikut terbawa saat tahunnya diganti.
         self.assertIn("<input type='hidden' name='filter' value='keluar'>", isi)
-        self.assertIn(
-            "<input type='hidden' name='orang' value='{}'>".format(t.PENABUNG[1]),
-            isi)
+        self.assertIn("Tarik Dendy", isi)
 
     def test_jumlah_tidak_valid_tampil_pesan_galat(self):
         klien = self.klien_login("web_invalid")

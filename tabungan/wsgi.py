@@ -325,13 +325,6 @@ class Aplikasi(object):
         if jenis is None:
             pilihan = "semua"
 
-        # Nama yang tidak dikenal (alamat diketik sendiri, atau nama yang
-        # sudah diganti) diperlakukan seperti tanpa saringan, bukan galat.
-        try:
-            orang = trx.nama_penabung((kueri.get("orang") or [""])[0])
-        except ValidasiError:
-            orang = None
-
         # Tahun tidak divalidasi di sini: tampilan yang tahu tahun mana saja
         # yang ada isinya, dan tahun asing otomatis jatuh ke tahun terbaru.
         tahun = (kueri.get("tahun") or [""])[0].strip()
@@ -342,13 +335,12 @@ class Aplikasi(object):
         return _html(tampilan.halaman_dashboard(
             sesi["user"],
             trx.ringkasan(conn, user_id),
-            trx.daftar(conn, user_id, jenis=jenis, penabung=orang),
+            trx.daftar(conn, user_id, jenis=jenis),
             pilihan,
             sesi["csrf"],
             _hari_ini(),
             pesan,
             galat,
-            orang_aktif=orang,
             tahun_aktif=tahun,
         ))
 
