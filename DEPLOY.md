@@ -153,13 +153,16 @@ di browser.
 ## Kalau ada masalah
 
 **"Tidak bisa membuka database di /data/tabungan.db"**
-Disk permanennya tidak bisa ditulis oleh aplikasi. Di dalam `Dockerfile`, aplikasi
-berjalan sebagai pengguna `tabungan` (uid 1000), bukan root — sementara volume yang baru
-dipasang kadang dimiliki root. Perbaikannya salah satu dari ini:
+Disk permanennya tidak bisa ditulis oleh aplikasi. Biasanya karena volume yang baru
+dipasang dimiliki root, sementara aplikasi berjalan sebagai pengguna biasa. `Dockerfile`
+di repo ini sudah berjalan sebagai root justru supaya ini tidak terjadi — kalau kamu
+pernah menghidupkan lagi baris `USER tabungan`, matikan kembali, atau pakai opsi
+platform untuk menyetel pemilik volume ke uid 1000.
 
-- Pakai opsi platform untuk menyetel pemilik volume ke uid 1000, atau
-- Hapus baris `USER tabungan` di `Dockerfile` supaya aplikasi berjalan sebagai root
-  (lebih praktis, sedikit kurang aman), lalu deploy ulang
+**Build gagal: "docker VOLUME at Line N is not supported, use Railway Volumes"**
+Ada instruksi `VOLUME` di `Dockerfile`. Railway melarangnya karena volume diatur dari
+panel Settings, bukan dari file. Hapus baris itu — disknya tetap terpasang, karena yang
+menentukan lokasi adalah mount path di panel ditambah `TABUNGAN_DB`.
 
 **Akun hilang setiap kali deploy**
 Disk permanennya belum terpasang, atau `TABUNGAN_DB` tidak menunjuk ke dalamnya.
