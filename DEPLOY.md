@@ -159,6 +159,13 @@ di repo ini sudah berjalan sebagai root justru supaya ini tidak terjadi — kala
 pernah menghidupkan lagi baris `USER tabungan`, matikan kembali, atau pakai opsi
 platform untuk menyetel pemilik volume ke uid 1000.
 
+**Container berhenti sendiri: "'$PORT' is not a valid port number"**
+Perintah startnya dijalankan tanpa shell, jadi tulisan `$PORT` tidak pernah berubah jadi
+angka. Jangan tulis `--bind 0.0.0.0:$PORT` di perintah start mana pun — baik di `Procfile`,
+di `CMD` Dockerfile, maupun di kolom "Start Command" panel platform. Nomor portnya sudah
+dibaca Python sendiri di `gunicorn.conf.py`, jadi perintah startnya cukup
+`gunicorn app:aplikasi` tanpa opsi apa pun.
+
 **Build gagal: "docker VOLUME at Line N is not supported, use Railway Volumes"**
 Ada instruksi `VOLUME` di `Dockerfile`. Railway melarangnya karena volume diatur dari
 panel Settings, bukan dari file. Hapus baris itu — disknya tetap terpasang, karena yang

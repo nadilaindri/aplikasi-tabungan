@@ -78,8 +78,11 @@ Aplikasi ini sudah berbentuk **aplikasi WSGI**, jadi bisa dijalankan server prod
 mana pun. Titik masuknya `app.py`, dengan nama callable `aplikasi` (alias `app`).
 
 ```bash
-gunicorn app:aplikasi --bind 0.0.0.0:8000 --workers 2 --threads 4 --timeout 60
+gunicorn app:aplikasi
 ```
+
+Opsinya — port, jumlah worker, timeout — dibaca dari `gunicorn.conf.py`, jadi tidak perlu
+diketik. Portnya diambil dari variabel lingkungan `PORT`, dan jatuh ke `8000` kalau kosong.
 
 Susunan yang dituju:
 

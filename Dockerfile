@@ -36,4 +36,7 @@ RUN mkdir -p /data
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "gunicorn app:aplikasi --bind 0.0.0.0:${PORT:-8000} --workers 2 --threads 4 --timeout 60 --access-logfile -"]
+# Opsinya ada di gunicorn.conf.py, termasuk nomor port. Sengaja tanpa shell
+# dan tanpa $PORT di sini: sebagian platform menjalankan perintah start tanpa
+# shell, sehingga $PORT tidak pernah berubah jadi angka.
+CMD ["gunicorn", "app:aplikasi"]
